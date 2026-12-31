@@ -621,7 +621,27 @@ async function enviar(){
     if(CANCELADO) return;
     const tk = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
     if(!tk) return;
-    saiu += tk; corpo.textContent = saiu; aoFim();
+    saiu += tk;
+    // Rede de seguranca: quando o fim do turno vem como texto em vez de token
+    // especial, cortar aqui e interromper evita gerar centenas de tokens que
+    // ninguem vai ler.
+    for(const marca of PARADAS){
+      const i = saiu.indexOf(marca);
+      if(i >= 0){
+        saiu = saiu.slice(0, i).trimEnd();
+        corpo.textContent = saiu;
+        encerrarCedo();
+        return;
+      }
+    }
+    corpo.textContent = saiu; aoFim();
+  };
+  const encerrarCedo = () => {
+    CANCELADO = true;
+    try{ LLAMA.stopCompletion({ contextId: CTXID }); }catch(e){}
+    const seg = (Date.now()-t0)/1000;
+    encerrar(saiu.trim(), 'concluído em ' + seg.toFixed(1) + 's');
+    log('parei no marcador de fim após ' + seg.toFixed(1) + 's');
   };
   let ouvinte = null;
   try{ ouvinte = await LLAMA.addListener('@LlamaCpp_onToken', aoToken); }

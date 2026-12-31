@@ -102,6 +102,11 @@ jobs:
           echo "fontes de ARM e flags:"
           grep -nE "arch/arm|march=" "$C"
 
+      # O laco de geracao do plugin usa o token 2 como fim, que e o do Llama.
+      # Gemma, Qwen e Phi terminam em outros, entao nunca paravam.
+      - name: Corrigir a deteccao de fim de resposta
+        run: python3 .github/corrigir-parada.py
+
       - name: Mostrar a configuracao que sera compilada
         run: |
           echo "--- variables.gradle ---"; cat android/variables.gradle || true
