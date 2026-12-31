@@ -11,5 +11,6 @@
 !www/*.html
 
 !.github/
+!.github/*.py
 !.github/workflows/
 !.github/workflows/*.yml
