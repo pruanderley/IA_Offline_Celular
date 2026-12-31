@@ -74,16 +74,33 @@ jobs:
       # que todo chip de 2018 em diante tem. E a diferenca entre arrastar e
       # andar. armv8.2-a+dotprod+fp16 e seguro para Cortex-A55/A75 e tudo
       # acima; i8mm fica de fora de proposito, porque exige nucleos de 2021+.
+      # O plugin compila o llama.cpp com -march=armv8-a e CPU_GENERIC: ARM basico
+      # e kernels genericos em C, sem o produto escalar que todo chip de 2018 em
+      # diante tem. E a diferenca entre arrastar e andar.
+      #
+      # Tirar o CPU_GENERIC sozinho nao basta: os kernels ARM de verdade moram em
+      # ggml-cpu/arch/arm/, que o CMake nem compila, e o link quebra com dezenas
+      # de simbolos ausentes (lm_ggml_gemv_q4_0_4x4_q8_0 e companhia). Entao os
+      # dois arquivos entram na lista de fontes junto com a troca das flags.
+      #
+      # i8mm fica de fora de proposito: exige nucleos de 2021 em diante.
       - name: Acelerar o llama.cpp para o ARM real
         run: |
           set -e
           C=node_modules/llama-cpp-capacitor/android/src/main/CMakeLists.txt
           grep -q 'LM_GGML_CPU_GENERIC' "$C" || { echo "ERRO: flag nao encontrada"; exit 1; }
+          for f in ggml-cpu/arch/arm/quants.c ggml-cpu/arch/arm/repack.cpp; do
+            test -f "node_modules/llama-cpp-capacitor/cpp/$f" || { echo "ERRO: falta $f"; exit 1; }
+          done
           sed -i 's/-march=armv8-a/-march=armv8.2-a+dotprod+fp16/' "$C"
           sed -i '/-DLM_GGML_CPU_GENERIC/d' "$C"
+          sed -i 's#\(.*\)${LLAMACPP_LIB_DIR}/ggml-cpu/repack.cpp#\1${LLAMACPP_LIB_DIR}/ggml-cpu/repack.cpp\n\1${LLAMACPP_LIB_DIR}/ggml-cpu/arch/arm/quants.c\n\1${LLAMACPP_LIB_DIR}/ggml-cpu/arch/arm/repack.cpp#' "$C"
           grep -q 'armv8.2-a+dotprod' "$C" || { echo "ERRO: nao trocou o march"; exit 1; }
           ! grep -q 'LM_GGML_CPU_GENERIC' "$C" || { echo "ERRO: CPU_GENERIC ficou"; exit 1; }
-          echo "flags agora:"; sed -n '/target_compile_options/,/)/p' "$C"
+          grep -q 'arch/arm/quants.c' "$C" || { echo "ERRO: nao entrou o quants do ARM"; exit 1; }
+          grep -q 'arch/arm/repack.cpp' "$C" || { echo "ERRO: nao entrou o repack do ARM"; exit 1; }
+          echo "fontes de ARM e flags:"
+          grep -nE "arch/arm|march=" "$C"
 
       - name: Mostrar a configuracao que sera compilada
         run: |
