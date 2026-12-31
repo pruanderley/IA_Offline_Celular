@@ -948,35 +948,98 @@ function destinoEscolhido(){
    Gravado assim, a pasta nao existe e o download morre com ENOENT. */
 const nomePlano = n => String(n||'modelo.gguf').split(/[\/\\]/).pop();
 
+/* O Filesystem baixa com HttpURLConnection, e no aparelho dele isso falhava
+   com 'Failed to connect to huggingface.co' — enquanto o fetch da propria
+   pagina respondia em menos de um segundo no mesmo instante. Sao duas pilhas
+   de rede diferentes, e a do WebView e a que funciona ali.
+
+   Entao o download passa a ser feito pelo fetch, em fluxo, gravando em
+   pedacos de 3 MiB (multiplo de 3, pela regra do base64) sem nunca segurar o
+   arquivo inteiro na memoria. */
+function bytesParaBase64(bytes){
+  let s = '';
+  const passo = 0x8000;
+  for(let i = 0; i < bytes.length; i += passo)
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + passo));
+  return btoa(s);
+}
+async function baixarPelaPagina(url, nome, aoProgredir){
+  const destino = nomePlano(nome);
+  const r = await prazo(fetch(url), 30000, 'conexão');
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  if(!r.body || !r.body.getReader) throw new Error('este WebView não transmite em fluxo');
+  const total = Number(r.headers.get('content-length') || 0);
+  const leitor = r.body.getReader();
+  let sobra = new Uint8Array(0), baixado = 0, primeiro = true;
+  const gravar = async bytes => {
+    const b64 = bytesParaBase64(bytes);
+    if(primeiro){ await FS.writeFile({ path:destino, directory:'DATA', data:b64, recursive:true }); primeiro = false; }
+    else await FS.appendFile({ path:destino, directory:'DATA', data:b64 });
+  };
+  for(;;){
+    const { done, value } = await leitor.read();
+    if(done) break;
+    baixado += value.length;
+    const junto = new Uint8Array(sobra.length + value.length);
+    junto.set(sobra); junto.set(value, sobra.length);
+    sobra = junto;
+    while(sobra.length >= PEDACO){
+      await gravar(sobra.subarray(0, PEDACO));
+      sobra = sobra.slice(PEDACO);
+    }
+    aoProgredir(baixado, total);
+  }
+  if(sobra.length) await gravar(sobra);
+  const u = await FS.getUri({ path:destino, directory:'DATA' });
+  const c = String((u && u.uri) || '').replace(/^file:\/\//,'');
+  if(!c) throw new Error('o download não devolveu caminho');
+  return { caminho:c, onde:'pasta do app' };
+}
+
+/* Tres mecanismos de rede diferentes, nesta ordem, porque falharam de formas
+   diferentes no aparelho dele: o fetch do WebView (o unico que comprovadamente
+   alcanca o Hugging Face ali), o baixador do Filesystem e o do proprio plugin.
+   Cada queda fica no registro, com o motivo. */
 async function baixarArquivo(url, nome, aoProgredir){
   const plano = nomePlano(nome);
-  if(!TEM_FS || !FS.downloadFile){
-    const c = await LLAMA.downloadModel({ url, filename: plano });
-    return { caminho: (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null,
-             onde: 'pasta do plugin' };
-  }
   const [dir, prefixo, rotulo] = destinoEscolhido();
-  let ouvinte = null;
-  try{ ouvinte = await FS.addListener('progress',
-    s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){ log('sem progresso: ' + e.message); }
-  try{
-    // Uma falha de conexao no comeco e comum e nao significa nada sobre o
-    // arquivo; uma segunda tentativa custa pouco e resolve a maioria delas.
-    for(let tentativa = 1; tentativa <= 2; tentativa++){
-      try{
-        const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
-                                          progress:true, recursive:true });
-        const c = String((r && r.path) || '').replace(/^file:\/\//,'');
-        if(!c) throw new Error('o download não devolveu caminho');
-        return { caminho:c, onde:rotulo };
-      }catch(e){
-        const conexao = /connect|timeout|unreachable|reset|stream/i.test(e.message);
-        if(tentativa === 2 || !conexao) throw e;
-        log('falha de conexão; tentando mais uma vez: ' + e.message);
-        await new Promise(r => setTimeout(r, 1500));
-      }
+  const rotas = [];
+
+  if(TEM_FS && FS.writeFile && dir === 'DATA')
+    rotas.push(['pelo WebView', () => baixarPelaPagina(url, nome, aoProgredir)]);
+
+  if(TEM_FS && FS.downloadFile) rotas.push(['pelo Filesystem', async () => {
+    let ouvinte = null;
+    try{ ouvinte = await FS.addListener('progress',
+      s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){}
+    try{
+      const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
+                                        progress:true, recursive:true });
+      const c = String((r && r.path) || '').replace(/^file:\/\//,'');
+      if(!c) throw new Error('não devolveu caminho');
+      return { caminho:c, onde:rotulo };
+    } finally { if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
+  }]);
+
+  if(LLAMA && LLAMA.downloadModel) rotas.push(['pelo plugin', async () => {
+    const c = await LLAMA.downloadModel({ url, filename: plano });
+    const caminho = (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null;
+    if(!caminho) throw new Error('não devolveu caminho');
+    return { caminho, onde:'pasta do plugin' };
+  }]);
+
+  let ultimo;
+  for(const [nome_rota, ir] of rotas){
+    try{
+      const r = await ir();
+      log('baixado ' + nome_rota);
+      return r;
+    }catch(e){
+      ultimo = e;
+      log('download ' + nome_rota + ' falhou: ' + e.message);
     }
-  } finally { if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
+  }
+  throw ultimo || new Error('nenhuma rota de download disponível');
 }
 
 let VIGIA = null;
@@ -1241,6 +1304,9 @@ async function carregarModelo(){
         (d.nParams ? ' · ' + (d.nParams/1e9).toFixed(2) + 'B parâmetros' : '');
       $('estado-modelo').className = 'nota bom';
       $('bt-descarregar').disabled = false;
+      // Guardar qual modelo estava carregado: fechar o app e ter que achar o
+      // arquivo de novo toda vez e o tipo de atrito que faz desistir.
+      guardar('ultimo-modelo', CAMINHO);
       log('carregado em ' + seg + 's: ' + NOME_CARREGADO);
       if(!MENSAGENS.length) pintarVazio();
       abrirMenu(false);
@@ -1256,6 +1322,7 @@ $('bt-carregar').onclick = carregarModelo;
 $('bt-descarregar').onclick = async () => {
   try{ await LLAMA.releaseContext({ contextId: ID_CONTEXTO }); }catch(e){}
   CTXID = null; NOME_CARREGADO = '';
+  try{ localStorage.removeItem('ultimo-modelo'); }catch(e){}
   $('nome-modelo').textContent = 'IA Offline';
   estadoTopo('', 'nenhum modelo carregado');
   $('bt-descarregar').disabled = true;
@@ -1312,6 +1379,16 @@ function iniciar(){
     estadoTopo('', 'nenhum modelo carregado');
     log('plugin pronto · rede nativa ' + (TEM_HTTP?'sim':'não') + ' · arquivos ' + (TEM_FS?'sim':'não'));
     procurarLocais(true);
+    const ultimo = ler('ultimo-modelo','');
+    if(ultimo){
+      CAMINHO = ultimo;
+      $('bt-carregar').disabled = false;
+      NOME_CARREGADO = ultimo.split('/').pop().replace(/\.gguf$/i,'');
+      $('nome-modelo').textContent = NOME_CARREGADO;
+      estadoTopo('warn','recarregando o último modelo…');
+      log('recarregando sozinho: ' + ultimo);
+      carregarModelo().catch(() => {});
+    }
   }
   if(!recuperarConversa()) pintarVazio();
   ajustarAltura();
