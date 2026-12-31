@@ -219,6 +219,10 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
   <h3>CORES</h3><div class="cores" id="temas"></div>
   <h3>TAMANHO DO TEXTO</h3><div class="chips" id="corpos"></div>
   <h3>LETRA</h3><div class="chips" id="familias"></div>
+  <h3>REDE</h3>
+  <button class="suave" id="bt-rede">Testar a rede</button>
+  <p class="nota">Mede as duas rotas e escreve o resultado no registro, lá embaixo.</p>
+
   <h3>SOBRE</h3><p class="nota" id="sobre">—</p>
   <button class="suave espaco" id="bt-fechar">Fechar</button>
 </section>
@@ -257,6 +261,19 @@ function prazo(promessa, ms, nome){
     t = setTimeout(() => rej(new Error(nome + ' não respondeu em ' + Math.round(ms/1000) + 's')), ms);
   });
   return Promise.race([ Promise.resolve(promessa), corte ]).finally(() => clearTimeout(t));
+}
+
+/* Enquanto uma tarefa corre, o botao conta os segundos e volta ao normal
+   no fim, de erro ou acerto. Botao parado com texto fixo parece travado. */
+async function ocupado(btId, rotulo, tarefa){
+  const b = $(btId), antes = b.textContent, t0 = Date.now();
+  b.disabled = true;
+  const tique = setInterval(() => {
+    b.textContent = rotulo + ' ' + Math.round((Date.now()-t0)/1000) + 's';
+  }, 500);
+  b.textContent = rotulo + ' 0s';
+  try{ return await tarefa(); }
+  finally{ clearInterval(tique); b.disabled = false; b.textContent = antes; }
 }
 
 let LLAMA=null, HTTP=null, FS=null, TEM_HTTP=false, TEM_FS=false;
@@ -300,6 +317,7 @@ function pintarOpcoes(){
 }
 function abrirMenu(a){ $('menu').classList.toggle('aberto',a); $('veu').classList.toggle('aberto',a); }
 $('bt-menu').onclick=()=>abrirMenu(true);
+$('bt-rede').onclick = () => ocupado('bt-rede','medindo…', testarRede);
 $('bt-fechar').onclick=()=>abrirMenu(false);
 $('veu').onclick=()=>abrirMenu(false);
 
@@ -330,24 +348,52 @@ function pintarSugestoes(){
 }
 
 /* ===================== rede ===================== */
+/* Antes isto nao era duas rotas: com CapacitorHttp.enabled ligado, o proprio
+   Capacitor troca window.fetch pela mesma estrada nativa, entao a "reserva"
+   caia exatamente onde a primeira ja tinha caido. Com enabled desligado os
+   metodos do plugin continuam funcionando e o fetch volta a ser o do WebView,
+   que e outro caminho de verdade. */
 async function pegarJson(url){
   const rotas=[];
-  if(TEM_HTTP) rotas.push(['nativa', async ()=>{
-    const r = await prazo(HTTP.get({ url, headers:{ 'Accept':'application/json' } }), 15000, 'rede nativa');
+  if(TEM_HTTP) rotas.push(['nativa', 9000, async ()=>{
+    const r = await prazo(HTTP.get({ url }), 9000, 'rede nativa');
     if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
     return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
   }]);
-  rotas.push(['da página', async ()=>{
-    const r = await prazo(fetch(url, { headers:{ 'Accept':'application/json' } }), 15000, 'fetch');
+  rotas.push(['do WebView', 12000, async ()=>{
+    const r = await prazo(fetch(url), 12000, 'fetch');
     if(!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   }]);
+  if(TEM_HTTP) rotas.push(['nativa de novo', 12000, async ()=>{
+    const r = await prazo(HTTP.get({ url }), 12000, 'rede nativa');
+    if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
+    return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+  }]);
   let ultimo;
-  for(const [nome,ir] of rotas){
-    try{ const d = await ir(); log('rede ' + nome + ': ok'); return d; }
-    catch(e){ ultimo = e; log('rede ' + nome + ' falhou: ' + e.message); }
+  for(const [nome,,ir] of rotas){
+    const t0 = Date.now();
+    try{ const d = await ir(); log('rede ' + nome + ': ok em ' + (Date.now()-t0) + 'ms'); return d; }
+    catch(e){ ultimo = e; log('rede ' + nome + ' falhou em ' + (Date.now()-t0) + 'ms: ' + e.message); }
   }
   throw ultimo || new Error('sem rota de rede');
+}
+
+/* Mede as rotas contra um pedido minusculo. Serve para separar "a internet
+   esta ruim" de "esta rota nao funciona neste aparelho". */
+async function testarRede(){
+  const u = 'https://huggingface.co/api/models?search=llama&limit=1';
+  log('--- teste de rede ---');
+  if(TEM_HTTP){
+    const t0 = Date.now();
+    try{ const r = await prazo(HTTP.get({ url:u }), 12000, 'rede nativa');
+      log('nativa: HTTP ' + r.status + ' em ' + (Date.now()-t0) + 'ms'); }
+    catch(e){ log('nativa: ' + e.message + ' (' + (Date.now()-t0) + 'ms)'); }
+  }else log('nativa: plugin nao registrado');
+  const t1 = Date.now();
+  try{ const r = await fetch(u); log('WebView: HTTP ' + r.status + ' em ' + (Date.now()-t1) + 'ms'); }
+  catch(e){ log('WebView: ' + e.message + ' (' + (Date.now()-t1) + 'ms)'); }
+  log('--- fim do teste ---');
 }
 
 /* O repositório é autor/modelo: dois segmentos de caminho. Codificar a barra
@@ -365,14 +411,15 @@ async function arquivosDoRepo(repo){
       .filter(i => /\.gguf$/i.test(i.path||''))
       .map(i => ({ nome:i.path, tam:i.size||0 }));
     if(g.length) return g.sort((a,b)=>a.tam-b.tam);
-    throw new Error('nenhum .gguf na árvore');
+    throw new Error('sem .gguf na árvore');
   }catch(e){
     log('árvore falhou (' + e.message + ') — tentando a ficha do modelo');
     const info = await pegarJson('https://huggingface.co/api/models/' + r);
     const g = ((info && info.siblings) || [])
       .filter(s => /\.gguf$/i.test(s.rfilename||''))
       .map(s => ({ nome:s.rfilename, tam:0 }));
-    if(!g.length) throw new Error('nenhum .gguf neste repositório');
+    if(!g.length) throw new Error('este repositório não tem arquivo .gguf — ' +
+      'procure a versão GGUF dele (costuma ter GGUF no nome)');
     return g;
   }
 }
@@ -385,7 +432,7 @@ function iniciar(){
   alvo.dataset.tema = ler('tema','noite');
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
-  pintarOpcoes(); pintarSugestoes();
+  pintarOpcoes(); pintarSugestoes(); rotularColar();
   const ab = ler('aba','ab-buscar');
   if(ABAS.some(([b])=>b===ab)) $(ab).click();
 
@@ -489,10 +536,10 @@ async function buscar(){
   const q = $('busca').value.trim();
   if(!q) return;
   $('achados').innerHTML=''; recado('av-buscar','');
-  $('bt-buscar').disabled=true; $('bt-buscar').textContent='procurando…';
+  await ocupado('bt-buscar', 'procurando…', async () => {
   try{
     const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(q) +
-              '&filter=gguf&sort=downloads&direction=-1&limit=24';
+              '&filter=gguf&sort=downloads&direction=-1&limit=12';
     const lista = await pegarJson(u);
     const rs = Array.isArray(lista) ? lista : [];
     if(!rs.length) throw new Error('nada encontrado para "' + q + '"');
@@ -502,7 +549,7 @@ async function buscar(){
     log('busca falhou: ' + e.message);
     recado('av-buscar', 'Busca: ' + e.message, true);
   }
-  $('bt-buscar').disabled=false; $('bt-buscar').textContent='Procurar';
+  });
 }
 $('bt-buscar').onclick = buscar;
 $('busca').addEventListener('keydown', e => { if(e.key === 'Enter') buscar(); });
@@ -547,7 +594,7 @@ async function listar(){
   const repo = limparRepo($('repo').value);
   if(!repo) return;
   $('lista').innerHTML=''; recado('av-repo','');
-  $('bt-listar').disabled=true; $('bt-listar').textContent='consultando…';
+  await ocupado('bt-listar', 'consultando…', async () => {
   try{
     const arquivos = await arquivosDoRepo(repo);
     for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
@@ -556,7 +603,7 @@ async function listar(){
     log('falha ao listar: ' + e.message);
     recado('av-repo', 'Não consegui listar: ' + e.message, true);
   }
-  $('bt-listar').disabled=false; $('bt-listar').textContent='Listar arquivos';
+  });
 }
 $('bt-listar').onclick = listar;
 
@@ -589,14 +636,26 @@ $('bt-colar').onclick = async () => {
     marcar(null);
     usarRemoto(r.url, decodeURIComponent(r.url.split('/').pop().split(/[?#]/)[0]), 0); return;
   }
-  recado('av-link', 'abrindo ' + r.repo + '…');
-  try{
-    const arquivos = await arquivosDoRepo(r.repo);
-    recado('av-link','');
-    for(const a of arquivos) $('colados').appendChild(linhaArquivo(r.repo, a));
-    log(r.repo + ': ' + arquivos.length + ' arquivos .gguf');
-  }catch(e){ recado('av-link', e.message, true); }
+  await ocupado('bt-colar', 'abrindo…', async () => {
+    try{
+      const arquivos = await arquivosDoRepo(r.repo);
+      recado('av-link','');
+      for(const a of arquivos) $('colados').appendChild(linhaArquivo(r.repo, a));
+      log(r.repo + ': ' + arquivos.length + ' arquivos .gguf');
+    }catch(e){ recado('av-link', e.message, true); }
+  });
 };
+
+/* O rotulo do botao muda conforme o que foi colado: o que vai acontecer ao
+   tocar nele deve estar escrito nele. */
+function rotularColar(){
+  const r = interpretar($('colar').value);
+  $('bt-colar').textContent =
+    r.tipo === 'arquivo' ? 'Baixar este arquivo' :
+    r.tipo === 'caminho' ? 'Usar este arquivo' :
+    r.tipo === 'repo'    ? 'Ver arquivos deste modelo' : 'Usar';
+}
+$('colar').addEventListener('input', rotularColar);
 
 /* ===================== baixar ===================== */
 let VIGIA = null;
