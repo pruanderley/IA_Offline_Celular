@@ -58,6 +58,22 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
   font-family:ui-monospace,monospace; margin-bottom:6px; }
 .fala .ritmo{ display:block; font-size:.7rem; color:var(--fraco); margin-top:8px;
   font-family:ui-monospace,monospace; }
+.acoes{ display:none; gap:8px; margin-top:10px; }
+.fala.aberta .acoes{ display:flex; }
+.acoes button{ padding:7px 12px; border-radius:999px; border:1px solid var(--borda);
+  background:transparent; color:var(--fraco); font:inherit; font-size:.75rem; cursor:pointer; }
+.acoes button:active{ color:var(--realce); border-color:var(--realce); }
+.anexo{ display:flex; align-items:center; gap:8px; margin:0 14px 8px; padding:8px 12px;
+  border-radius:12px; border:1px solid var(--realce); font-size:.8rem;
+  background:color-mix(in srgb, var(--realce) 8%, transparent); }
+.anexo span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+  font-family:ui-monospace,monospace; font-size:.75rem; }
+.anexo button{ flex:none; width:26px; height:26px; border-radius:50%; border:none;
+  background:transparent; color:var(--fraco); font:inherit; cursor:pointer; }
+.envio .clipe{ flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--borda);
+  background:transparent; color:var(--letra); font-size:17px; cursor:pointer; }
+textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14px; border-radius:12px;
+  background:var(--fundo); color:var(--letra); border:1px solid var(--borda); font:inherit; font-size:.9rem; }
 .cursor::after{ content:'▋'; color:var(--realce); animation:pisca 1s steps(2) infinite; }
 @keyframes pisca{ 50%{ opacity:0; } }
 
@@ -161,15 +177,19 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     <b id="nome-modelo">IA Offline</b>
     <span><i class="pt" id="pt-estado"></i><span id="tx-estado">nenhum modelo carregado</span></span>
   </div>
+  <button class="icone" id="bt-novo" aria-label="Nova conversa">✛</button>
   <button class="icone" id="bt-menu" aria-label="Ajustes">⋮</button>
 </header>
 
 <main id="conversa"></main>
 
+<div id="anexo-fora"></div>
 <div class="envio">
+  <button class="clipe" id="bt-anexar" aria-label="Anexar arquivo">📎</button>
   <textarea id="entrada" rows="1" placeholder="Escreva aqui…" enterkeyhint="send"></textarea>
   <button id="bt-enviar" aria-label="Enviar">↑</button>
 </div>
+<input type="file" id="arquivo" accept=".txt,.md,.json,.csv,.log,.html,.xml,.srt,text/*" hidden>
 
 <div class="veu" id="veu"></div>
 <section class="folha" id="menu" role="dialog" aria-label="Ajustes">
@@ -242,6 +262,25 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     </section>
 
     <section class="carta">
+      <p class="titulo">CONVERSA</p>
+      <label for="sistema">Como a IA deve se comportar</label>
+      <textarea id="sistema"></textarea>
+      <label for="criatividade">Criatividade</label>
+      <select id="criatividade">
+        <option value="0.2">Baixa — respostas mais firmes</option>
+        <option value="0.7" selected>Média</option>
+        <option value="1.0">Alta — mais variada</option>
+      </select>
+      <label for="limite">Tamanho máximo da resposta</label>
+      <select id="limite">
+        <option value="200">Curta</option>
+        <option value="512" selected>Média</option>
+        <option value="1024">Longa</option>
+      </select>
+      <p class="nota">A resposta termina sozinha quando o modelo conclui; este é só o teto.</p>
+    </section>
+
+    <section class="carta">
       <p class="titulo">APARÊNCIA</p>
       <label>Cores</label><div class="cores" id="temas"></div>
       <label>Tamanho do texto</label><div class="chips" id="corpos"></div>
@@ -277,6 +316,19 @@ function log(t){
 }
 const mb = b => (b/1048576).toFixed(0) + ' MB';
 const gb = b => (b/1073741824).toFixed(2) + ' GB';
+/* navigator.clipboard exige contexto seguro e pode simplesmente nao estar la.
+   O truque da area de texto escondida e feio, mas funciona em todo lugar. */
+async function copiar2(txt){
+  try{ await navigator.clipboard.writeText(txt); return true; }catch(e){}
+  try{
+    const a = document.createElement('textarea');
+    a.value = txt; a.style.position='fixed'; a.style.opacity='0';
+    document.body.appendChild(a); a.select();
+    const deu = document.execCommand('copy');
+    document.body.removeChild(a);
+    return deu;
+  }catch(e){ return false; }
+}
 const guardar = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
 const ler = (k,p) => { try{ return localStorage.getItem(k) || p; }catch(e){ return p; } };
 function recado(onde, texto, ruim){
@@ -301,6 +353,14 @@ async function ocupado(btId, rotulo, tarefa){
 
 let LLAMA=null, HTTP=null, FS=null, TEM_HTTP=false, TEM_FS=false;
 let ESCOLHIDO=null, CAMINHO=null, CTXID=null, GERANDO=false;
+let CANCELADO=false, ANEXO=null;
+const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em português do Brasil, ' +
+  'de forma clara e direta. Não repita a pergunta.';
+/* Sem isto o modelo ia ate o teto de tokens em TODA resposta: oito palavras
+   custavam o mesmo que uma pagina. Cada familia marca o fim do turno de um
+   jeito; listar todas e mais barato do que acertar a do modelo da vez. */
+const PARADAS = ['<end_of_turn>','<|im_end|>','<|eot_id|>','<|end|>','</s>',
+                 '<|endoftext|>','<start_of_turn>','\nUsuário:','\nUser:'];
 let NOME_CARREGADO = '';
 const ID_CONTEXTO = 1;
 const MENSAGENS = [];
@@ -481,8 +541,63 @@ function bolha(papel, texto){
   const c = document.createElement('div');
   c.className='corpo'; c.textContent = texto || '';
   d.appendChild(c);
+
+  // Copiar e excluir ficam escondidos ate o toque: numa conversa, botoes
+  // permanentes em cada fala poluem mais do que ajudam.
+  const acoes = document.createElement('div');
+  acoes.className = 'acoes';
+  const copiar = document.createElement('button');
+  copiar.type='button'; copiar.textContent='Copiar';
+  copiar.onclick = async ev => {
+    ev.stopPropagation();
+    copiar.textContent = (await copiar2(c.textContent)) ? 'copiado' : 'não deu';
+    setTimeout(()=>copiar.textContent='Copiar', 1500);
+  };
+  const excluir = document.createElement('button');
+  excluir.type='button'; excluir.textContent='Excluir';
+  excluir.onclick = ev => {
+    ev.stopPropagation();
+    const i = Number(d.dataset.indice);
+    if(!Number.isNaN(i) && MENSAGENS[i]) MENSAGENS.splice(i, 1);
+    d.remove(); reindexar(); guardarConversa();
+    if(!MENSAGENS.length) pintarVazio();
+  };
+  acoes.appendChild(copiar); acoes.appendChild(excluir);
+  d.appendChild(acoes);
+  d.onclick = () => {
+    const estava = d.classList.contains('aberta');
+    for(const o of $('conversa').querySelectorAll('.fala.aberta')) o.classList.remove('aberta');
+    if(!estava) d.classList.add('aberta');
+  };
+
   $('conversa').appendChild(d);
   return d;
+}
+function reindexar(){
+  const falas = $('conversa').querySelectorAll('.fala');
+  falas.forEach((f, i) => { f.dataset.indice = i; });
+}
+/* A conversa sobrevive a fechar o app: perder o fio por trocar de tela e
+   irritante, e guardar texto no aparelho nao custa nada. */
+function guardarConversa(){
+  try{ localStorage.setItem('conversa', JSON.stringify(MENSAGENS.slice(-40))); }catch(e){}
+}
+function recuperarConversa(){
+  let velhas = [];
+  try{ velhas = JSON.parse(localStorage.getItem('conversa') || '[]'); }catch(e){}
+  if(!Array.isArray(velhas) || !velhas.length) return false;
+  $('conversa').innerHTML = '';
+  for(const m of velhas){
+    MENSAGENS.push(m);
+    const d = bolha(m.role, m.content);
+    if(m.role !== 'user' && m.ritmo){
+      const r = document.createElement('span');
+      r.className='ritmo'; r.textContent = m.ritmo;
+      d.insertBefore(r, d.querySelector('.acoes'));
+    }
+  }
+  reindexar(); aoFim();
+  return true;
 }
 const aoFim = () => { $('conversa').scrollTop = $('conversa').scrollHeight; };
 
@@ -498,74 +613,154 @@ $('entrada').addEventListener('keydown', e => {
 
 async function enviar(){
   if(GERANDO){ parar(); return; }
-  const texto = $('entrada').value.trim();
-  if(!texto) return;
+  let texto = $('entrada').value.trim();
+  if(!texto && !ANEXO) return;
   if(CTXID === null){ abrirMenu(true); return; }
 
+  let mostrar = texto;
+  if(ANEXO){
+    mostrar = (texto ? texto + '\n\n' : '') + '📎 ' + ANEXO.nome;
+    texto = 'Arquivo anexado "' + ANEXO.nome + '":\n\n' + ANEXO.conteudo +
+            '\n\n' + (texto || 'Resuma este arquivo.');
+    tirarAnexo();
+  }
+
   if($('conversa').querySelector('.vazio')) $('conversa').innerHTML = '';
-  MENSAGENS.push({ role:'user', content:texto });
-  bolha('user', texto);
+  MENSAGENS.push({ role:'user', content:texto, mostrar });
+  bolha('user', mostrar); reindexar();
   $('entrada').value=''; ajustarAltura(); aoFim();
 
   const resposta = bolha('assistant', '');
   const corpo = resposta.querySelector('.corpo');
   corpo.classList.add('cursor');
   const ritmo = document.createElement('span');
-  ritmo.className='ritmo'; resposta.appendChild(ritmo);
+  ritmo.className='ritmo';
+  resposta.insertBefore(ritmo, resposta.querySelector('.acoes'));
+  reindexar();
 
-  GERANDO = true;
+  GERANDO = true; CANCELADO = false;
   $('bt-enviar').textContent='■'; $('bt-enviar').classList.add('parar');
   const t0 = Date.now();
   let saiu = '';
-  // O streaming e o que torna a espera suportavel: ver a frase nascendo e
-  // muito diferente de encarar um botao parado por um minuto.
   const aoToken = ev => {
-    const t = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
-    if(!t) return;
-    saiu += t; corpo.textContent = saiu; aoFim();
+    if(CANCELADO) return;
+    const tk = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
+    if(!tk) return;
+    saiu += tk; corpo.textContent = saiu; aoFim();
   };
   let ouvinte = null;
-  try{
-    ouvinte = await LLAMA.addListener('@LlamaCpp_onToken', aoToken);
-  }catch(e){ log('streaming indisponível: ' + e.message); }
+  try{ ouvinte = await LLAMA.addListener('@LlamaCpp_onToken', aoToken); }
+  catch(e){ log('streaming indisponível: ' + e.message); }
+
+  const encerrar = (txt, marca) => {
+    corpo.classList.remove('cursor');
+    corpo.textContent = txt || '(sem resposta)';
+    ritmo.textContent = marca;
+    MENSAGENS.push({ role:'assistant', content: txt, ritmo: marca });
+    reindexar(); guardarConversa();
+    GERANDO = false;
+    $('bt-enviar').textContent='↑'; $('bt-enviar').classList.remove('parar');
+    aoFim();
+  };
 
   try{
     const r = await LLAMA.chat({
       contextId: CTXID,
-      system: 'Você é um assistente prestativo. Responda em português do Brasil, de forma clara e direta.',
-      messages: MENSAGENS.slice(-8),
-      params: { n_predict: 400, temperature: 0.7, emit_partial_completion: true }
+      system: ($('sistema').value || SISTEMA_PADRAO),
+      messages: MENSAGENS.filter(m => m.content).slice(-8).map(m => ({ role:m.role, content:m.content })),
+      params: { n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
+                stop: PARADAS, emit_partial_completion: true }
     });
-    const txt = (r && (r.text || r.content)) || saiu;
-    corpo.textContent = txt || '(sem resposta)';
-    MENSAGENS.push({ role:'assistant', content: txt });
+    if(CANCELADO){ if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } return; }
+    const txt = ((r && (r.text || r.content)) || saiu || '').trim();
     const tm = (r && r.timings) || {};
-    const seg = ((Date.now()-t0)/1000).toFixed(1);
-    ritmo.textContent = (tm.predicted_per_second ? tm.predicted_per_second.toFixed(1)+' tok/s · ' : '') +
-      (r.tokens_predicted||0) + ' tokens · ' + seg + 's';
-    log('gerou ' + (r.tokens_predicted||0) + ' tokens em ' + seg + 's' +
-      (tm.predicted_per_second ? ' (' + tm.predicted_per_second.toFixed(1) + ' tok/s)' : ''));
+    const seg = (Date.now()-t0)/1000;
+    const toks = r.tokens_predicted || 0;
+    // O plugin nem sempre devolve o ritmo; com tokens e tempo na mao, a conta
+    // e trivial e o numero e o que interessa.
+    const porSeg = tm.predicted_per_second || (toks && seg ? toks/seg : 0);
+    encerrar(txt, (porSeg ? porSeg.toFixed(1)+' tok/s · ' : '') + toks + ' tokens · ' + seg.toFixed(1) + 's');
+    log('gerou ' + toks + ' tokens em ' + seg.toFixed(1) + 's' +
+        (porSeg ? ' (' + porSeg.toFixed(1) + ' tok/s)' : ''));
   }catch(e){
-    corpo.textContent = saiu || ('Falhou: ' + e.message);
-    ritmo.textContent = 'interrompido';
-    log('erro ao gerar: ' + e.message);
+    if(!CANCELADO){ encerrar(saiu, 'falhou: ' + e.message); log('erro ao gerar: ' + e.message); }
   }
   if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} }
-  corpo.classList.remove('cursor');
+}
+
+/* Parar tem que devolver o controle na hora. Pedir ao nativo e certo, mas
+   esperar a resposta dele para soltar a interface e o que fazia o botao
+   parecer morto no toque. */
+function parar(){
+  CANCELADO = true;
+  try{ LLAMA.stopCompletion({ contextId: CTXID }); }catch(e){}
+  const ultima = $('conversa').querySelector('.fala.ela:last-child');
+  if(ultima){
+    const c = ultima.querySelector('.corpo');
+    c.classList.remove('cursor');
+    const r = ultima.querySelector('.ritmo');
+    if(r) r.textContent = 'interrompido';
+    if(c.textContent) MENSAGENS.push({ role:'assistant', content:c.textContent, ritmo:'interrompido' });
+  }
+  reindexar(); guardarConversa();
   GERANDO = false;
   $('bt-enviar').textContent='↑'; $('bt-enviar').classList.remove('parar');
-  aoFim();
+  log('geração interrompida');
 }
-async function parar(){
-  try{ await LLAMA.stopCompletion({ contextId: CTXID }); log('geração interrompida'); }
-  catch(e){ log('não deu para interromper: ' + e.message); }
+
+/* ---------- anexo ---------- */
+function porAnexo(nome, conteudo){
+  ANEXO = { nome, conteudo };
+  $('anexo-fora').innerHTML = '<div class="anexo"><span></span><button type="button">✕</button></div>';
+  $('anexo-fora').querySelector('span').textContent = nome + ' · ' +
+    (conteudo.length > 1000 ? Math.round(conteudo.length/1000) + ' mil caracteres'
+                            : conteudo.length + ' caracteres');
+  $('anexo-fora').querySelector('button').onclick = tirarAnexo;
 }
+function tirarAnexo(){ ANEXO = null; $('anexo-fora').innerHTML = ''; }
+$('bt-anexar').onclick = () => $('arquivo').click();
+$('arquivo').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  if(/^image\//.test(f.type)){
+    // Modelo de texto nao enxerga imagem. Dizer isso e melhor do que anexar
+    // e devolver uma resposta inventada.
+    porAnexoAviso('Este modelo só lê texto. Para imagens seria preciso um modelo ' +
+      'de visão, que vem em dois arquivos. Posso preparar isso depois.');
+    return;
+  }
+  try{
+    const txt = await f.text();
+    // O contexto e finito: 12 mil caracteres ja ocupam boa parte dele.
+    const corte = txt.length > 12000;
+    porAnexo(f.name + (corte ? ' (início)' : ''), corte ? txt.slice(0,12000) : txt);
+    log('anexado: ' + f.name + ' · ' + txt.length + ' caracteres' + (corte ? ' (cortado)' : ''));
+  }catch(err){ porAnexoAviso('Não consegui ler este arquivo: ' + err.message); }
+});
+function porAnexoAviso(msg){
+  $('anexo-fora').innerHTML = '<div class="anexo"><span></span><button type="button">✕</button></div>';
+  const cx = $('anexo-fora').querySelector('.anexo');
+  cx.style.borderColor = 'var(--aviso)'; cx.style.background = 'transparent';
+  const s = cx.querySelector('span');
+  s.textContent = msg; s.style.whiteSpace = 'normal'; s.style.fontFamily = 'var(--texto)';
+  cx.querySelector('button').onclick = tirarAnexo;
+}
+
+/* ---------- nova conversa ---------- */
+function novaConversa(){
+  MENSAGENS.length = 0; tirarAnexo();
+  try{ localStorage.removeItem('conversa'); }catch(e){}
+  pintarVazio(); abrirMenu(false);
+  log('conversa nova');
+}
+$('bt-novo').onclick = novaConversa;
+
 $('bt-enviar').onclick = enviar;
-$('bt-limpar').onclick = () => { MENSAGENS.length = 0; pintarVazio(); abrirMenu(false); };
+$('bt-limpar').onclick = novaConversa;
 $('bt-copiar').onclick = async () => {
   const t = $('info').textContent + '\n\n' + LINHAS.join('\n');
-  try{ await navigator.clipboard.writeText(t); $('bt-copiar').textContent='copiado'; }
-  catch(e){ $('bt-copiar').textContent='não consegui copiar'; }
+  $('bt-copiar').textContent = (await copiar2(t)) ? 'copiado' : 'não consegui copiar';
   setTimeout(()=>$('bt-copiar').textContent='Copiar registro', 1800);
 };
 
@@ -961,8 +1156,7 @@ $('bt-carregar').onclick = async () => {
       $('estado-modelo').className = 'nota bom';
       $('bt-descarregar').disabled = false;
       log('carregado em ' + seg + 's: ' + NOME_CARREGADO);
-      MENSAGENS.length = 0;
-      pintarVazio();
+      if(!MENSAGENS.length) pintarVazio();
       abrirMenu(false);
     }catch(e){
       estadoTopo('bad','falhou ao carregar');
@@ -990,6 +1184,12 @@ function iniciar(){
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
   pintarOpcoes(); pintarSugestoes(); rotularColar();
+  $('sistema').value = ler('sistema', SISTEMA_PADRAO);
+  $('sistema').onchange = () => guardar('sistema', $('sistema').value);
+  $('criatividade').value = ler('criatividade','0.7');
+  $('criatividade').onchange = () => guardar('criatividade', $('criatividade').value);
+  $('limite').value = ler('limite','512');
+  $('limite').onchange = () => guardar('limite', $('limite').value);
   const ab = ler('aba','ab-buscar');
   if(ABAS.some(([b])=>b===ab)) $(ab).click();
 
@@ -1028,7 +1228,7 @@ function iniciar(){
     log('plugin pronto · rede nativa ' + (TEM_HTTP?'sim':'não') + ' · arquivos ' + (TEM_FS?'sim':'não'));
     procurarLocais(true);
   }
-  pintarVazio();
+  if(!recuperarConversa()) pintarVazio();
   ajustarAltura();
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
