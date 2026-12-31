@@ -1,0 +1,17 @@
+{
+  "name": "ia-offline-celular",
+  "version": "0.1.0",
+  "private": true,
+  "description": "IA rodando no proprio celular, sem internet e sem servidor",
+  "scripts": {
+    "sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "8.7.2",
+    "@capacitor/core": "8.7.2",
+    "llama-cpp-capacitor": "0.1.5"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "8.7.2"
+  }
+}

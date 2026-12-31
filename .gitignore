@@ -1,0 +1,15 @@
+# Lista branca: bloqueia tudo e libera um por um.
+# O que o build gera (node_modules/, android/, www/ copiado) nunca entra.
+*
+
+!.gitignore
+!package.json
+!capacitor.config.json
+!LEIA-ME.md
+
+!www/
+!www/*.html
+
+!.github/
+!.github/workflows/
+!.github/workflows/*.yml

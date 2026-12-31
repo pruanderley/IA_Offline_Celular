@@ -1,0 +1,6 @@
+{
+  "appId": "br.com.iaoffline.app",
+  "appName": "IA Offline",
+  "webDir": "www",
+  "server": { "androidScheme": "http" }
+}

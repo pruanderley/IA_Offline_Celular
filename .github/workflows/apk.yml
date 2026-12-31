@@ -1,0 +1,97 @@
+name: APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main ]
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Compilar o llama.cpp com o NDK e bem mais demorado que um build web.
+    timeout-minutes: 90
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      # O plugin fixa, no proprio build.gradle:
+      #   cmake { version "3.22.1"; ndkVersion "29.0.13113456" }
+      # Se qualquer um dos dois faltar, o gradle para na configuracao.
+      # Instalar explicitamente evita depender do que vem na imagem.
+      - name: Instalar NDK e CMake exigidos pelo plugin
+        run: |
+          set -e
+          SDK="$ANDROID_SDK_ROOT"
+          [ -n "$SDK" ] || SDK="$ANDROID_HOME"
+          echo "SDK em: $SDK"
+          yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+          "$SDK/cmdline-tools/latest/bin/sdkmanager" \
+            "ndk;29.0.13113456" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
+          echo "ANDROID_NDK_HOME=$SDK/ndk/29.0.13113456" >> $GITHUB_ENV
+          ls -d "$SDK/ndk/"* "$SDK/cmake/"* || true
+
+      - name: Instalar dependencias
+        run: npm install --no-audit --no-fund
+
+      - name: Gerar o projeto Android
+        run: |
+          set -e
+          rm -rf android
+          npx cap add android
+          npx cap sync android
+
+      # Sem INTERNET o app nao baixa modelo nenhum. O Capacitor costuma
+      # incluir, mas "costuma" nao basta: se faltar, o build para aqui, com
+      # a causa na tela, em vez de gerar um APK que falha no aparelho.
+      - name: Conferir a permissao de internet
+        run: |
+          M=android/app/src/main/AndroidManifest.xml
+          grep -q 'android.permission.INTERNET' "$M" || {
+            echo "ERRO: falta a permissao INTERNET no AndroidManifest"; exit 1; }
+          echo "permissao de internet: ok"
+
+      - name: Mostrar a configuracao que sera compilada
+        run: |
+          echo "--- variables.gradle ---"; cat android/variables.gradle || true
+          echo "--- ndk/cmake vistos pelo plugin ---"
+          grep -nE "ndkVersion|version \"3" node_modules/llama-cpp-capacitor/android/build.gradle || true
+
+      - name: Compilar o APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace --no-daemon
+
+      - name: Renomear
+        id: apk
+        run: |
+          set -e
+          ORIG=android/app/build/outputs/apk/debug/app-debug.apk
+          NOME="IA-Offline-v${{ github.run_number }}.apk"
+          cp "$ORIG" "$NOME"
+          echo "nome=$NOME" >> $GITHUB_OUTPUT
+          ls -lh "$NOME"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: ${{ steps.apk.outputs.nome }}
+
+      - name: Publicar release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "v${{ github.run_number }}" \
+            "${{ steps.apk.outputs.nome }}" \
+            --title "IA Offline v${{ github.run_number }}" \
+            --notes "Teste de viabilidade: llama.cpp rodando no aparelho. Só arm64-v8a." \
+            || gh release upload "v${{ github.run_number }}" "${{ steps.apk.outputs.nome }}" --clobber
