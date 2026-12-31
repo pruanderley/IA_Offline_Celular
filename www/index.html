@@ -522,13 +522,33 @@ function usarLocal(caminho, nome, tam){
 
 function linhaArquivo(repo, a){
   const d = document.createElement('div');
-  const cls = classePorTamanho(a.tam);
+  // Modelo grande vem partido em varios arquivos. Baixar so um nao serve de
+  // nada, e o nome nao deixa isso obvio.
+  const partes = /-(\d{5})-of-(\d{5})\.gguf$/i.exec(a.nome);
+  const cls = partes ? 'nao' : classePorTamanho(a.tam);
   d.className = 'arq ' + cls;
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = a.nome;
-  d.querySelector('.s').textContent = (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam);
+  d.querySelector('.s').textContent = partes
+    ? 'parte ' + Number(partes[1]) + ' de ' + Number(partes[2]) + ' · precisa de todas'
+    : (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam);
   d.onclick = () => { marcar(d); usarRemoto(urlDoArquivo(repo, a.nome), a.nome, a.tam); };
   return d;
+}
+
+async function sugerirGguf(repo, caixaId, avisoId){
+  const nome = limparRepo(repo).split('/').pop().replace(/-GGUF$/i,'');
+  recado(avisoId, 'sem .gguf aqui; procurando quem converteu "' + nome + '"…');
+  try{
+    const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(nome) +
+              '&filter=gguf&sort=downloads&direction=-1&limit=8';
+    const rs = await pegarJson(u);
+    const lista = (Array.isArray(rs)?rs:[]).filter(m => (m.id||'') !== limparRepo(repo));
+    if(!lista.length){ recado(avisoId, 'este repositório não tem .gguf e não achei conversão dele', true); return; }
+    recado(avisoId, 'Este repositório não tem .gguf. Estas são conversões do mesmo modelo:');
+    for(const m of lista) $(caixaId).appendChild(blocoRepo(m.id || m.modelId || '?', m.downloads || 0));
+    log('sugeridas ' + lista.length + ' conversões GGUF de ' + nome);
+  }catch(e){ recado(avisoId, 'este repositório não tem .gguf (' + e.message + ')', true); }
 }
 
 /* ===================== buscar ===================== */
@@ -601,7 +621,8 @@ async function listar(){
     log(repo + ': ' + arquivos.length + ' arquivos .gguf');
   }catch(e){
     log('falha ao listar: ' + e.message);
-    recado('av-repo', 'Não consegui listar: ' + e.message, true);
+    if(/não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(repo, 'lista', 'av-repo');
+    else recado('av-repo', 'Não consegui listar: ' + e.message, true);
   }
   });
 }
@@ -642,7 +663,10 @@ $('bt-colar').onclick = async () => {
       recado('av-link','');
       for(const a of arquivos) $('colados').appendChild(linhaArquivo(r.repo, a));
       log(r.repo + ': ' + arquivos.length + ' arquivos .gguf');
-    }catch(e){ recado('av-link', e.message, true); }
+    }catch(e){
+      if(/não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(r.repo, 'colados', 'av-link');
+      else recado('av-link', e.message, true);
+    }
   });
 };
 
@@ -658,39 +682,68 @@ function rotularColar(){
 $('colar').addEventListener('input', rotularColar);
 
 /* ===================== baixar ===================== */
+/* O baixador do plugin esta quebrado no Android moderno: ele tenta criar
+   /storage/emulated/0/Android/data/ai.annadata.llamacpp, uma pasta com o nome
+   do pacote DELE, nao do nosso app. Desde o Android 11 um app so escreve na
+   propria pasta ali, e nenhuma permissao concede a de outro pacote — por isso
+   "Permission denied" sem pedir nada ao usuario.
+
+   Entao quem baixa agora e o Filesystem do Capacitor, gravando em DATA, que e
+   a pasta interna do nosso proprio app: sem permissao, sem pergunta. E esse e
+   justamente um dos lugares onde o plugin procura modelos depois. */
+async function baixarArquivo(url, nome, aoProgredir){
+  if(TEM_FS && FS.downloadFile){
+    let ouvinte = null;
+    try{
+      try{ ouvinte = await FS.addListener('progress',
+        s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){}
+      const r = await FS.downloadFile({ url, path:nome, directory:'DATA', progress:true });
+      const c = String((r && r.path) || '').replace(/^file:\/\//,'');
+      if(!c) throw new Error('o download não devolveu caminho');
+      log('baixado pelo Filesystem');
+      return c;
+    } finally { if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
+  }
+  const c = await LLAMA.downloadModel({ url, filename:nome });
+  log('baixado pelo plugin');
+  return (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null;
+}
+
 let VIGIA = null;
 $('bt-baixar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
   $('bt-baixar').disabled=true; $('bt-cancelar').disabled=false;
   $('prog').style.width='0%'; $('tx-prog').textContent='iniciando…';
-  const t0 = Date.now(); let viuMovimento = false;
+  const t0 = Date.now();
+  let baixou = 0, total = ESCOLHIDO.size || 0;
+  const relogio = () => {
+    const s = Math.round((Date.now()-t0)/1000);
+    return s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0');
+  };
+  const pintar = () => {
+    const pc = total ? Math.min(100, Math.round(baixou/total*100)) : 0;
+    $('prog').style.width = pc + '%';
+    $('tx-prog').textContent = total
+      ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio()
+      : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio() : 'conectando…  ·  ' + relogio());
+  };
   log('baixando ' + ESCOLHIDO.file);
-  VIGIA = setInterval(async () => {
-    const seg = Math.round((Date.now()-t0)/1000);
-    const relogio = seg<60 ? seg+'s' : Math.floor(seg/60)+'m'+String(seg%60).padStart(2,'0');
-    try{
-      const p = await prazo(LLAMA.getDownloadProgress({ url: ESCOLHIDO.url }), 8000, 'progresso');
-      const pc = Math.round((p.progress||0)*100);
-      const baixou = p.downloadedBytes||0, total = p.totalBytes||0;
-      if(baixou > 0) viuMovimento = true;
-      $('prog').style.width = pc + '%';
-      $('tx-prog').textContent = total
-        ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio
-        : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio : 'conectando…  ·  ' + relogio);
-      if(p.failed){ clearInterval(VIGIA); log('download falhou: ' + (p.errorMessage||'sem detalhe')); }
-    }catch(e){
-      $('tx-prog').textContent = (viuMovimento?'baixando':'sem resposta do contador') + '  ·  ' + relogio;
-    }
-  }, 600);
+  pintar();
+  // O relogio corre sozinho; o avanco pinta no instante em que chega, senao
+  // um download rapido salta de 'iniciando' direto para 'concluido'.
+  VIGIA = setInterval(pintar, 600);
   try{
-    const c = await LLAMA.downloadModel({ url: ESCOLHIDO.url, filename: ESCOLHIDO.file });
-    CAMINHO = (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null;
+    CAMINHO = await baixarArquivo(ESCOLHIDO.url, ESCOLHIDO.file, (b, tt) => {
+      baixou = b; if(tt) total = tt; pintar();
+    });
+    clearInterval(VIGIA);
     $('prog').style.width='100%';
     $('tx-prog').textContent = 'concluído em ' + Math.round((Date.now()-t0)/1000) + 's';
     $('bt-carregar').disabled = !CAMINHO;
-    log('baixado em: ' + CAMINHO);
+    log('guardado em: ' + CAMINHO);
     if(CAMINHO) irPara('cartao-carregar');
   }catch(e){
+    clearInterval(VIGIA);
     log('erro no download: ' + e.message);
     $('tx-prog').textContent = 'falhou: ' + e.message;
   }
@@ -698,13 +751,19 @@ $('bt-baixar').onclick = async () => {
   $('bt-baixar').disabled=false; $('bt-cancelar').disabled=true;
 };
 $('bt-cancelar').onclick = async () => {
-  if(!ESCOLHIDO || !LLAMA) return;
-  try{ await prazo(LLAMA.cancelDownload({ url: ESCOLHIDO.url }), 8000, 'cancelar'); log('cancelado'); }
-  catch(e){ log('cancelar falhou: ' + e.message); }
+  if(!ESCOLHIDO) return;
+  try{
+    await prazo(LLAMA.cancelDownload({ url: ESCOLHIDO.url }), 8000, 'cancelar');
+    log('pedido de cancelamento enviado');
+  }catch(e){
+    log('não deu para cancelar: ' + e.message);
+    $('tx-prog').textContent = 'o download continua; para parar de vez, feche o app';
+  }
 };
 
 /* ===================== o que já está no aparelho ===================== */
 const PASTAS = [
+  ['DATA','','pasta interna do app'],
   ['EXTERNAL','','pasta do app'],
   ['EXTERNAL','Download','pasta do app/Download'],
   ['DOCUMENTS','','Documentos'],
@@ -753,7 +812,9 @@ async function procurarLocais(silencioso){
   if(achou) log('encontrados ' + achou + ' modelo(s) no aparelho');
   else{
     recado('aviso-locais', 'Nenhum .gguf encontrado ainda.' + (TEM_FS ?
-      ' A pasta Download só aparece se você conceder "acesso a todos os arquivos" nas permissões do app.' : ''));
+      ' Para enxergar a pasta Download do aparelho é preciso "acesso a todos os arquivos", ' +
+      'que não fica na lista comum de permissões: Ajustes → Apps → Acesso especial a apps → ' +
+      'Acesso a todos os arquivos. Baixar pelo próprio app não precisa disso.' : ''));
     if(!silencioso) log('nenhum modelo encontrado no aparelho');
   }
 }
