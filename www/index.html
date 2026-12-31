@@ -755,67 +755,105 @@ $('bt-colar').onclick = async () => {
    nome resolve e mantem tudo num lugar so. */
 const nomePlano = n => String(n||'modelo.gguf').split(/[\/\\]/).pop();
 
-/* Tentar primeiro onde ele pediu — a pasta Download do aparelho — e descer
-   para a pasta do proprio app quando o Android nao deixar. */
+/* Onde gravar. Ele pediu a pasta Download do aparelho, entao ela vem
+   primeiro — mas o Android so a libera com "acesso a todos os arquivos".
+   Descobrir isso DEPOIS de baixar 1 GB e inaceitavel, e foi o que quebrou a
+   versao anterior: a fila de tentativas gastava o download inteiro para
+   falhar no fim, e trocar o ouvinte de progresso entre as tentativas deixava
+   a tela parada em "conectando".
+
+   Agora a pergunta vem antes: grava um arquivo de dois bytes, apaga, e ja
+   sabe. Leva milissegundos, e dai em diante e um download so, com um ouvinte
+   so. */
 const DESTINOS = [
   ['EXTERNAL_STORAGE', 'Download/', 'pasta Download do aparelho'],
   ['EXTERNAL', '', 'pasta do app na memória interna'],
   ['DATA', '', 'pasta interna do app']
 ];
+async function escolherDestino(){
+  if(!TEM_FS || !FS.writeFile) return ['DATA','','pasta interna do app'];
+  for(const [dir, prefixo, rotulo] of DESTINOS){
+    const teste = prefixo + '.ia-offline-teste';
+    try{
+      await prazo(FS.writeFile({ path:teste, directory:dir, data:'ok',
+                                 encoding:'utf8', recursive:true }), 6000, 'teste de escrita');
+      try{ await FS.deleteFile({ path:teste, directory:dir }); }catch(e){}
+      log('vou gravar na ' + rotulo);
+      return [dir, prefixo, rotulo];
+    }catch(e){ log('a ' + rotulo + ' não aceita gravação: ' + e.message); }
+  }
+  return ['DATA','','pasta interna do app'];
+}
+
 async function baixarArquivo(url, nome, aoProgredir){
   const plano = nomePlano(nome);
-  if(TEM_FS && FS.downloadFile){
-    let ultimo;
-    for(const [dir, prefixo, rotulo] of DESTINOS){
-      let ouvinte = null;
-      try{
-        try{ ouvinte = await FS.addListener('progress',
-          s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){}
-        const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
-                                          progress:true, recursive:true });
-        const c = String((r && r.path) || '').replace(/^file:\/\//,'');
-        if(!c) throw new Error('o download não devolveu caminho');
-        log('guardado na ' + rotulo);
-        return c;
-      }catch(e){
-        ultimo = e;
-        log('não deu para gravar na ' + rotulo + ': ' + e.message);
-      }finally{ if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
-    }
-    throw ultimo || new Error('nenhum destino aceitou o arquivo');
+  if(!TEM_FS || !FS.downloadFile){
+    const c = await LLAMA.downloadModel({ url, filename: plano });
+    return { caminho: (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null,
+             onde: 'pasta do plugin' };
   }
-  const c = await LLAMA.downloadModel({ url, filename: plano });
-  return (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null;
+  const [dir, prefixo, rotulo] = await escolherDestino();
+  // Um ouvinte so, registrado uma vez: trocar de ouvinte no meio do caminho
+  // e o que fazia o progresso nunca chegar.
+  let ouvinte = null;
+  try{ ouvinte = await FS.addListener('progress',
+    s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){ log('sem progresso: ' + e.message); }
+  try{
+    const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
+                                      progress:true, recursive:true });
+    const c = String((r && r.path) || '').replace(/^file:\/\//,'');
+    if(!c) throw new Error('o download não devolveu caminho');
+    return { caminho:c, onde:rotulo };
+  } finally { if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
 }
 
 let VIGIA = null;
 $('bt-baixar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
   $('bt-baixar').disabled=true; $('bt-cancelar').disabled=false;
-  $('prog').style.width='0%'; $('tx-prog').textContent='iniciando…';
+  $('prog').style.width='0%'; $('tx-prog').textContent='preparando…';
   const t0 = Date.now();
-  let baixou = 0, total = ESCOLHIDO.size || 0;
+  let baixou = 0, total = ESCOLHIDO.size || 0, avisouParado = false;
   const relogio = () => {
     const s = Math.round((Date.now()-t0)/1000);
     return s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0');
   };
   const pintar = () => {
+    const s = (Date.now()-t0)/1000;
     const pc = total ? Math.min(100, Math.round(baixou/total*100)) : 0;
     $('prog').style.width = pc + '%';
-    $('tx-prog').textContent = total
-      ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio()
-      : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio() : 'conectando…  ·  ' + relogio());
+    if(baixou){
+      $('tx-prog').textContent = total
+        ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio()
+        : mb(baixou) + ' baixados  ·  ' + relogio();
+    }else if(s > 45){
+      // Quarenta e cinco segundos sem um unico byte nao e lentidao, e sinal
+      // de que algo esta errado. Dizer isso vale mais que um ponto piscando.
+      if(!avisouParado){ log('45s sem nenhum byte — provavelmente travado'); avisouParado = true; }
+      $('tx-prog').textContent = 'sem resposta há ' + relogio() + ' — veja o registro nos ajustes';
+    }else{
+      $('tx-prog').textContent = 'conectando…  ·  ' + relogio();
+    }
   };
   log('baixando ' + ESCOLHIDO.file);
   pintar();
   VIGIA = setInterval(pintar, 600);
   try{
-    CAMINHO = await baixarArquivo(ESCOLHIDO.url, ESCOLHIDO.file, (b, tt) => {
+    const r = await baixarArquivo(ESCOLHIDO.url, ESCOLHIDO.file, (b, tt) => {
       baixou = b; if(tt) total = tt; pintar();
     });
+    CAMINHO = r.caminho;
     clearInterval(VIGIA);
     $('prog').style.width='100%';
-    $('tx-prog').textContent = 'concluído em ' + Math.round((Date.now()-t0)/1000) + 's';
+    $('tx-prog').textContent = 'pronto em ' + Math.round((Date.now()-t0)/1000) + 's · ' + r.onde;
+    // Ele prefere a pasta Download. Quando nao deu, dizer por que e o que
+    // fazer vale mais do que deixar a duvida no ar.
+    if(!/Download/.test(r.onde)){
+      $('escolhido').className = 'nota';
+      $('escolhido').textContent = 'Guardado na ' + r.onde + '. Para que os modelos ' +
+        'caiam na pasta Download do aparelho, conceda "acesso a todos os arquivos" em ' +
+        'Ajustes → Apps → IA Offline → Acesso especial. O app funciona igual sem isso.';
+    }
     $('bt-carregar').disabled = !CAMINHO;
     log('guardado em: ' + CAMINHO);
     if(CAMINHO) irPara('cartao-modelo');
