@@ -213,11 +213,13 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <pre id="info">—</pre>
     </section>
 
-    <section class="carta">
+    <section class="carta" id="cartao-locais">
       <p class="titulo">JÁ NO APARELHO</p>
-      <button class="suave" id="bt-procurar">Procurar modelos no aparelho</button>
+      <p class="nota">Toque num modelo para carregá-lo na hora.</p>
+      <button class="suave espaco" id="bt-procurar">Procurar modelos no aparelho</button>
       <div id="locais"></div>
       <p class="nota" id="aviso-locais"></p>
+      <div id="permissao"></div>
       <div id="pasta"></div>
     </section>
 
@@ -917,11 +919,21 @@ $('bt-baixar').onclick = async () => {
       $('tx-prog').textContent = total
         ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio()
         : mb(baixou) + ' baixados  ·  ' + relogio();
+    }else if(s > 75){
+      // Setenta e cinco segundos sem um unico byte nao e lentidao, e falha.
+      // Deixar girando para sempre e pior do que admitir e sugerir a saida.
+      if(!avisouParado){
+        avisouParado = true;
+        log('mais de 75s sem nenhum byte: o Hugging Face não está respondendo');
+        $('escolhido').className = 'nota ruim';
+        $('escolhido').textContent = 'O Hugging Face não está respondendo. Isso costuma ser a ' +
+          'conexão, não o arquivo. Se você já tem um .gguf no aparelho, use "Já no aparelho" ' +
+          'acima — é instantâneo e não depende de internet.';
+      }
+      $('tx-prog').textContent = 'sem resposta há ' + relogio();
     }else if(s > 45){
-      // Quarenta e cinco segundos sem um unico byte nao e lentidao, e sinal
-      // de que algo esta errado. Dizer isso vale mais que um ponto piscando.
-      if(!avisouParado){ log('45s sem nenhum byte — provavelmente travado'); avisouParado = true; }
-      $('tx-prog').textContent = 'sem resposta há ' + relogio() + ' — veja o registro nos ajustes';
+      if(!avisouParado) log('45s sem nenhum byte');
+      $('tx-prog').textContent = 'ainda conectando… ' + relogio();
     }else{
       $('tx-prog').textContent = 'conectando…  ·  ' + relogio();
     }
@@ -969,8 +981,9 @@ const PASTAS = [
 ];
 async function procurarLocais(silencioso){
   if(!LLAMA) return;
-  $('locais').innerHTML=''; recado('aviso-locais',''); $('pasta').innerHTML='';
-  const vistos = new Set(); let achou = 0;
+  $('locais').innerHTML=''; recado('aviso-locais','');
+  $('pasta').innerHTML=''; $('permissao').innerHTML='';
+  const vistos = new Set(); let achou = 0, veDownload = false;
   try{
     const r = await prazo(LLAMA.getAvailableModels(), 10000, 'lista do plugin');
     const ms = (r && (r.models || (Array.isArray(r)?r:[]))) || [];
@@ -984,6 +997,7 @@ async function procurarLocais(silencioso){
     for(const [dir,sub,rotulo] of PASTAS){
       try{
         const r = await prazo(FS.readdir({ path:sub, directory:dir }), 8000, 'ler ' + rotulo);
+        if(dir === 'EXTERNAL_STORAGE') veDownload = true;
         for(const f of ((r && r.files) || [])){
           const nome = f.name || f;
           if(!/\.gguf$/i.test(nome)) continue;
@@ -1004,12 +1018,30 @@ async function procurarLocais(silencioso){
       }
     }catch(e){}
   }
-  if(achou) log('encontrados ' + achou + ' modelo(s) no aparelho');
-  else{
-    recado('aviso-locais', 'Nenhum .gguf encontrado ainda.' + (TEM_FS ?
-      ' Para enxergar a pasta Download é preciso "acesso a todos os arquivos", em ' +
-      'Ajustes → Apps → Acesso especial a apps. Baixar pelo próprio app não precisa disso.' : ''));
+  if(achou){
+    recado('aviso-locais', achou + ' modelo(s) encontrado(s). Toque para carregar.');
+    log('encontrados ' + achou + ' modelo(s) no aparelho');
+  }else{
+    recado('aviso-locais', 'Nenhum .gguf encontrado.');
     if(!silencioso) log('nenhum modelo encontrado');
+  }
+  // Dizer se a pasta Download esta visivel vale mais do que uma instrucao
+  // generica: ou o modelo que ele ja baixou aparece aqui, ou falta isto.
+  if(TEM_FS && !veDownload){
+    $('permissao').innerHTML =
+      '<p class="nota ruim">Não enxergo a pasta Download do aparelho. Se o seu modelo ' +
+      'está lá, é só liberar o acesso uma vez:</p>' +
+      '<button class="suave espaco" id="bt-permissao">Abrir a tela da permissão</button>' +
+      '<p class="nota">Se o botão não abrir nada: Ajustes → Apps → IA Offline → ' +
+      'Acesso especial → Acesso a todos os arquivos → permitir. Depois toque em procurar de novo.</p>';
+    $('bt-permissao').onclick = () => {
+      // O WebView pode nao tratar intent://. Se nao tratar, nada acontece e
+      // o caminho manual acima continua valendo.
+      try{ window.location.href =
+        'intent:#Intent;action=android.settings.MANAGE_ALL_FILES_ACCESS_PERMISSION;end'; }
+      catch(e){}
+      log('pedi ao Android para abrir a tela de acesso a todos os arquivos');
+    };
   }
 }
 function linhaLocal(caminho, nome, tam, onde){
@@ -1018,13 +1050,15 @@ function linhaLocal(caminho, nome, tam, onde){
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = nome;
   d.querySelector('.s').textContent = (tam ? gb(tam)+' · ' : '') + onde;
-  d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); };
+  // Ele pediu: escolher o que ja esta no aparelho e carregar na hora, sem
+  // um segundo botao em outro cartao.
+  d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); carregarModelo(); };
   return d;
 }
 $('bt-procurar').onclick = () => ocupado('bt-procurar','procurando…', () => procurarLocais(false));
 
 /* ===================== carregar ===================== */
-$('bt-carregar').onclick = async () => {
+async function carregarModelo(){
   if(!CAMINHO || !LLAMA) return;
   estadoTopo('warn','carregando o modelo…');
   await ocupado('bt-carregar','carregando…', async () => {
@@ -1058,7 +1092,8 @@ $('bt-carregar').onclick = async () => {
       log('erro ao carregar: ' + e.message);
     }
   });
-};
+}
+$('bt-carregar').onclick = carregarModelo;
 $('bt-descarregar').onclick = async () => {
   try{ await LLAMA.releaseContext({ contextId: ID_CONTEXTO }); }catch(e){}
   CTXID = null; NOME_CARREGADO = '';
