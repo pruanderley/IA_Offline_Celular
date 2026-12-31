@@ -69,6 +69,22 @@ jobs:
           echo "permissoes no manifesto:"
           grep -o 'android.permission.[A-Z_]*' "$M" | sort -u
 
+      # O plugin compila o llama.cpp com -march=armv8-a e CPU_GENERIC, ou seja,
+      # ARM basico e kernels genericos em C: sem o produto escalar (dotprod)
+      # que todo chip de 2018 em diante tem. E a diferenca entre arrastar e
+      # andar. armv8.2-a+dotprod+fp16 e seguro para Cortex-A55/A75 e tudo
+      # acima; i8mm fica de fora de proposito, porque exige nucleos de 2021+.
+      - name: Acelerar o llama.cpp para o ARM real
+        run: |
+          set -e
+          C=node_modules/llama-cpp-capacitor/android/src/main/CMakeLists.txt
+          grep -q 'LM_GGML_CPU_GENERIC' "$C" || { echo "ERRO: flag nao encontrada"; exit 1; }
+          sed -i 's/-march=armv8-a/-march=armv8.2-a+dotprod+fp16/' "$C"
+          sed -i '/-DLM_GGML_CPU_GENERIC/d' "$C"
+          grep -q 'armv8.2-a+dotprod' "$C" || { echo "ERRO: nao trocou o march"; exit 1; }
+          ! grep -q 'LM_GGML_CPU_GENERIC' "$C" || { echo "ERRO: CPU_GENERIC ficou"; exit 1; }
+          echo "flags agora:"; sed -n '/target_compile_options/,/)/p' "$C"
+
       - name: Mostrar a configuracao que sera compilada
         run: |
           echo "--- variables.gradle ---"; cat android/variables.gradle || true
