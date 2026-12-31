@@ -229,7 +229,10 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 
     <section class="carta">
       <p class="titulo">ENCONTRAR UM MODELO</p>
-      <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF" spellcheck="false" autocapitalize="off">
+      <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF"
+             placeholder="deepseek, qwen… ou autor/modelo" enterkeyhint="search"
+             spellcheck="false" autocapitalize="off" autocomplete="off">
+      <p class="nota">Escreva o nome de um modelo para procurar, ou autor/modelo para ir direto aos arquivos.</p>
       <div class="chips" id="sugestoes"></div>
       <button class="suave espaco" id="bt-listar">Listar arquivos</button>
       <div id="lista"></div>
@@ -411,7 +414,7 @@ function pintarSugestoes(){
   for(const [repo,nome] of SUGESTOES){
     const b=document.createElement('button');
     b.className='chip'; b.type='button'; b.textContent=nome;
-    b.onclick=()=>{ $('repo').value=repo; listar(); };
+    b.onclick=()=>{ $('repo').value=repo; rotularBusca(); procurar(); };
     c.appendChild(b);
   }
 }
@@ -819,23 +822,95 @@ function linhaArquivo(repo, a){
 
 
 
-async function listar(){
-  const repo = limparRepo($('repo').value);
-  if(!repo) return;
-  $('lista').innerHTML=''; recado('av-repo','');
-  await ocupado('bt-listar', 'consultando…', async () => {
+/* Um campo, dois usos. 'autor/modelo' e um endereco exato e vai direto aos
+   arquivos; qualquer outra coisa e um termo de busca. Obrigar a pessoa a
+   saber de antemao qual dos dois ela tem na mao seria uma exigencia tola. */
+const ehEndereco = v => /^[^\/\s]+\/[^\/\s]+$/.test(limparRepo(v));
+function rotularBusca(){
+  $('bt-listar').textContent = ehEndereco($('repo').value) ? 'Listar arquivos' : 'Procurar';
+}
+$('repo').addEventListener('input', rotularBusca);
+$('repo').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); procurar(); } });
+
+/* Um resultado abre os proprios arquivos logo abaixo dele, sem trocar de
+   tela: o que se procurava era um arquivo para baixar. */
+function blocoRepo(id, downloads){
+  const caixa = document.createElement('div');
+  const topo = document.createElement('div');
+  topo.className='arq';
+  topo.innerHTML = '<span class="n"></span><span class="s"></span>';
+  topo.querySelector('.n').textContent = id;
+  topo.querySelector('.s').textContent = (downloads||0).toLocaleString('pt-BR') + ' ↓';
+  const filhos = document.createElement('div');
+  filhos.className='filhos';
+  let aberto=false, carregado=false;
+  topo.onclick = async () => {
+    aberto = !aberto;
+    if(!aberto){ filhos.innerHTML=''; carregado=false; return; }
+    if(carregado) return;
+    filhos.innerHTML = '<p class="nota">abrindo…</p>';
     try{
-      const arquivos = await arquivosDoRepo(repo);
-      for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
-      log(repo + ': ' + arquivos.length + ' arquivos .gguf');
+      const arquivos = await arquivosDoRepo(id);
+      filhos.innerHTML='';
+      for(const a of arquivos) filhos.appendChild(linhaArquivo(id, a));
+      carregado = true;
+      log(id + ': ' + arquivos.length + ' arquivos .gguf');
     }catch(e){
-      log('falha ao listar: ' + e.message);
-      if(/não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(repo, 'lista', 'av-repo');
-      else recado('av-repo', 'Não consegui listar: ' + e.message, true);
+      filhos.innerHTML='';
+      const pp = document.createElement('p');
+      pp.className='nota ruim'; pp.textContent = e.message;
+      filhos.appendChild(pp);
+    }
+  };
+  caixa.appendChild(topo); caixa.appendChild(filhos);
+  return caixa;
+}
+
+/* Repositorio sem .gguf: procurar quem converteu vale mais do que informar a
+   ausencia — a pessoa queria aquele modelo, nao aquele repositorio. */
+async function sugerirGguf(repo){
+  const nome = limparRepo(repo).split('/').pop().replace(/-GGUF$/i,'');
+  recado('av-repo', 'sem .gguf aqui; procurando quem converteu "' + nome + '"…');
+  try{
+    const rs = await pegarJson('https://huggingface.co/api/models?search=' +
+      encodeURIComponent(nome) + '&filter=gguf&sort=downloads&direction=-1&limit=8');
+    const lista = (Array.isArray(rs)?rs:[]).filter(m => (m.id||'') !== limparRepo(repo));
+    if(!lista.length){ recado('av-repo', 'este repositório não tem .gguf e não achei conversão dele', true); return; }
+    recado('av-repo', 'Este repositório não tem .gguf. Estas são conversões do mesmo modelo:');
+    for(const m of lista) $('lista').appendChild(blocoRepo(m.id || m.modelId, m.downloads));
+  }catch(e){ recado('av-repo', 'este repositório não tem .gguf (' + e.message + ')', true); }
+}
+
+async function procurar(){
+  const valor = $('repo').value.trim();
+  if(!valor) return;
+  $('lista').innerHTML=''; recado('av-repo','');
+  const endereco = ehEndereco(valor);
+  await ocupado('bt-listar', endereco ? 'consultando…' : 'procurando…', async () => {
+    try{
+      if(endereco){
+        const repo = limparRepo(valor);
+        const arquivos = await arquivosDoRepo(repo);
+        for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
+        log(repo + ': ' + arquivos.length + ' arquivos .gguf');
+      }else{
+        const rs = await pegarJson('https://huggingface.co/api/models?search=' +
+          encodeURIComponent(valor) + '&filter=gguf&sort=downloads&direction=-1&limit=12');
+        const lista = Array.isArray(rs) ? rs : [];
+        if(!lista.length) throw new Error('nada encontrado para "' + valor + '"');
+        recado('av-repo', lista.length + ' resultados. Toque num deles para ver os arquivos.');
+        for(const m of lista) $('lista').appendChild(blocoRepo(m.id || m.modelId, m.downloads));
+        log('busca "' + valor + '": ' + lista.length + ' repositórios');
+      }
+    }catch(e){
+      log('busca falhou: ' + e.message);
+      if(endereco && /não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(valor);
+      else recado('av-repo', e.message, true);
     }
   });
 }
-$('bt-listar').onclick = listar;
+const listar = procurar;
+$('bt-listar').onclick = procurar;
 
 
 /* Onde gravar. A versao anterior sondava com writeFile e o teste PASSAVA na
@@ -1195,7 +1270,7 @@ function iniciar(){
   alvo.dataset.tema = ler('tema','noite');
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
-  pintarOpcoes(); pintarSugestoes(); pintarDestinos();
+  pintarOpcoes(); pintarSugestoes(); pintarDestinos(); rotularBusca();
   $('sistema').value = ler('sistema', SISTEMA_PADRAO);
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);
   $('criatividade').value = ler('criatividade','0.7');
