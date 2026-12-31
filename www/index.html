@@ -223,31 +223,11 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 
     <section class="carta">
       <p class="titulo">ENCONTRAR UM MODELO</p>
-      <div class="abas">
-        <button id="ab-buscar" aria-pressed="true">Buscar</button>
-        <button id="ab-repo" aria-pressed="false">Repositório</button>
-        <button id="ab-link" aria-pressed="false">Colar</button>
-      </div>
-      <div class="painel" id="pn-buscar">
-        <input type="search" id="busca" placeholder="llama, qwen, gemma…" enterkeyhint="search" spellcheck="false" autocapitalize="off">
-        <button class="suave espaco" id="bt-buscar">Procurar</button>
-        <p class="nota">Toque num resultado para ver os arquivos dele.</p>
-        <div id="achados"></div>
-        <p class="nota" id="av-buscar"></p>
-      </div>
-      <div class="painel" id="pn-repo" hidden>
-        <input type="text" id="repo" value="bartowski/Llama-3.2-1B-Instruct-GGUF" spellcheck="false" autocapitalize="off">
-        <div class="chips" id="sugestoes"></div>
-        <button class="suave espaco" id="bt-listar">Listar arquivos</button>
-        <div id="lista"></div>
-        <p class="nota" id="av-repo"></p>
-      </div>
-      <div class="painel" id="pn-link" hidden>
-        <input type="text" id="colar" placeholder="link .gguf · página · autor/modelo · /caminho" spellcheck="false" autocapitalize="off">
-        <button class="suave espaco" id="bt-colar">Usar</button>
-        <div id="colados"></div>
-        <p class="nota" id="av-link"></p>
-      </div>
+      <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF" spellcheck="false" autocapitalize="off">
+      <div class="chips" id="sugestoes"></div>
+      <button class="suave espaco" id="bt-listar">Listar arquivos</button>
+      <div id="lista"></div>
+      <p class="nota" id="av-repo"></p>
     </section>
 
     <section class="carta" id="cartao-baixar">
@@ -259,6 +239,9 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
         <button class="acao" id="bt-baixar" disabled>Baixar</button>
         <button class="suave" id="bt-cancelar" disabled>Cancelar</button>
       </div>
+      <label>Onde guardar</label>
+      <div class="chips" id="destinos"></div>
+      <p class="nota" id="nota-destino"></p>
     </section>
 
     <section class="carta">
@@ -409,13 +392,6 @@ $('bt-menu').onclick=()=>abrirMenu(true);
 $('bt-fechar').onclick=()=>abrirMenu(false);
 $('veu').onclick=()=>abrirMenu(false);
 
-const ABAS=[['ab-buscar','pn-buscar'],['ab-repo','pn-repo'],['ab-link','pn-link']];
-for(const [bt,pn] of ABAS){
-  $(bt).onclick=()=>{
-    for(const [b,p] of ABAS){ const a=b===bt; $(b).setAttribute('aria-pressed',String(a)); $(p).hidden=!a; }
-    guardar('aba',bt);
-  };
-}
 const SUGESTOES=[
   ['bartowski/Llama-3.2-1B-Instruct-GGUF','Llama 1B'],
   ['bartowski/Qwen2.5-1.5B-Instruct-GGUF','Qwen 1.5B'],
@@ -435,19 +411,17 @@ function pintarSugestoes(){
 }
 
 /* ===================== rede ===================== */
+/* Medido no aparelho: a rota nativa estourava 9s a cada consulta, enquanto o
+   fetch do WebView respondia em menos de um segundo. Entao o WebView vem
+   primeiro, e o nativo fica de reserva — ele ainda serve, porque nao passa
+   por CORS se um dia o WebView esbarrar nisso. */
 async function pegarJson(url){
-  const rotas=[];
-  if(TEM_HTTP) rotas.push(['nativa', async ()=>{
-    const r = await prazo(HTTP.get({ url }), 9000, 'rede nativa');
-    if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
-    return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
-  }]);
-  rotas.push(['do WebView', async ()=>{
+  const rotas = [['do WebView', async ()=>{
     const r = await prazo(fetch(url), 12000, 'fetch');
     if(!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
-  }]);
-  if(TEM_HTTP) rotas.push(['nativa de novo', async ()=>{
+  }]];
+  if(TEM_HTTP) rotas.push(['nativa', async ()=>{
     const r = await prazo(HTTP.get({ url }), 12000, 'rede nativa');
     if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
     return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
@@ -460,6 +434,7 @@ async function pegarJson(url){
   }
   throw ultimo || new Error('sem rota de rede');
 }
+
 async function testarRede(){
   const u = 'https://huggingface.co/api/models?search=llama&limit=1';
   log('--- teste de rede ---');
@@ -816,73 +791,7 @@ function linhaArquivo(repo, a){
   return d;
 }
 
-async function sugerirGguf(repo, caixaId, avisoId){
-  const nome = limparRepo(repo).split('/').pop().replace(/-GGUF$/i,'');
-  recado(avisoId, 'sem .gguf aqui; procurando quem converteu "' + nome + '"…');
-  try{
-    const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(nome) +
-              '&filter=gguf&sort=downloads&direction=-1&limit=8';
-    const rs = await pegarJson(u);
-    const lista = (Array.isArray(rs)?rs:[]).filter(m => (m.id||'') !== limparRepo(repo));
-    if(!lista.length){ recado(avisoId, 'este repositório não tem .gguf e não achei conversão dele', true); return; }
-    recado(avisoId, 'Este repositório não tem .gguf. Estas são conversões do mesmo modelo:');
-    for(const m of lista) $(caixaId).appendChild(blocoRepo(m.id || m.modelId || '?', m.downloads || 0));
-  }catch(e){ recado(avisoId, 'este repositório não tem .gguf (' + e.message + ')', true); }
-}
 
-async function buscar(){
-  const q = $('busca').value.trim();
-  if(!q) return;
-  $('achados').innerHTML=''; recado('av-buscar','');
-  await ocupado('bt-buscar', 'procurando…', async () => {
-    try{
-      const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(q) +
-                '&filter=gguf&sort=downloads&direction=-1&limit=12';
-      const rs = await pegarJson(u);
-      const lista = Array.isArray(rs) ? rs : [];
-      if(!lista.length) throw new Error('nada encontrado para "' + q + '"');
-      for(const m of lista) $('achados').appendChild(blocoRepo(m.id || m.modelId || '?', m.downloads || 0));
-      log('busca "' + q + '": ' + lista.length + ' repositórios');
-    }catch(e){
-      log('busca falhou: ' + e.message);
-      recado('av-buscar', 'Busca: ' + e.message, true);
-    }
-  });
-}
-$('bt-buscar').onclick = buscar;
-$('busca').addEventListener('keydown', e => { if(e.key === 'Enter') buscar(); });
-
-function blocoRepo(id, downloads){
-  const caixa = document.createElement('div');
-  const topo = document.createElement('div');
-  topo.className='arq';
-  topo.innerHTML = '<span class="n"></span><span class="s"></span>';
-  topo.querySelector('.n').textContent = id;
-  topo.querySelector('.s').textContent = downloads.toLocaleString('pt-BR') + ' ↓';
-  const filhos = document.createElement('div');
-  filhos.className='filhos';
-  let aberto=false, carregado=false;
-  topo.onclick = async () => {
-    aberto = !aberto;
-    if(!aberto){ filhos.innerHTML=''; carregado=false; return; }
-    if(carregado) return;
-    filhos.innerHTML = '<p class="nota">abrindo…</p>';
-    try{
-      const arquivos = await arquivosDoRepo(id);
-      filhos.innerHTML='';
-      for(const a of arquivos) filhos.appendChild(linhaArquivo(id, a));
-      carregado = true;
-      log(id + ': ' + arquivos.length + ' arquivos .gguf');
-    }catch(e){
-      filhos.innerHTML='';
-      const p = document.createElement('p');
-      p.className='nota ruim'; p.textContent = e.message;
-      filhos.appendChild(p);
-    }
-  };
-  caixa.appendChild(topo); caixa.appendChild(filhos);
-  return caixa;
-}
 
 async function listar(){
   const repo = limparRepo($('repo').value);
@@ -902,83 +811,41 @@ async function listar(){
 }
 $('bt-listar').onclick = listar;
 
-function interpretar(txt){
-  const t = String(txt||'').trim();
-  if(!t) return { tipo:'vazio' };
-  if(t.startsWith('/')) return { tipo:'caminho', caminho:t };
-  if(/^https?:\/\//i.test(t)){
-    if(/\.gguf(\?|#|$)/i.test(t)) return { tipo:'arquivo', url:t };
-    const m = t.match(/^https?:\/\/(?:www\.)?huggingface\.co\/([^\/\s?#]+\/[^\/\s?#]+)/i);
-    if(m) return { tipo:'repo', repo:m[1] };
-    return { tipo:'?', motivo:'link que não é .gguf nem página de modelo do Hugging Face' };
+
+/* Onde gravar. A versao anterior sondava com writeFile e o teste PASSAVA na
+   pasta Download — mas o download de verdade falhava com EACCES no mesmo
+   caminho. Sondar com uma operacao diferente da real nao prova nada, entao a
+   sondagem saiu.
+
+   O fato: desde o Android 11 um app nao escreve na pasta Download partilhada
+   sem "acesso a todos os arquivos", e essa permissao nao da para pedir daqui.
+   Entao o padrao e a pasta do proprio app, que sempre funciona, e a pasta
+   Download fica como escolha explicita para quem concedeu a permissao. */
+const DESTINOS = [
+  ['DATA', '', 'pasta do app', 'Sempre funciona, sem permissão nenhuma.'],
+  ['EXTERNAL_STORAGE', 'Download/', 'pasta Download',
+   'Só funciona com "acesso a todos os arquivos" concedido em Ajustes → Apps → IA Offline → Acesso especial.']
+];
+function pintarDestinos(){
+  const atual = ler('destino','DATA');
+  const c = $('destinos'); c.innerHTML='';
+  for(const [dir,,rotulo,explica] of DESTINOS){
+    const b = document.createElement('button');
+    b.className='chip'; b.type='button'; b.textContent=rotulo;
+    b.setAttribute('aria-pressed', String(dir===atual));
+    b.onclick = () => { guardar('destino', dir); pintarDestinos(); };
+    c.appendChild(b);
+    if(dir===atual) recado('nota-destino', explica);
   }
-  if(/^[^\/\s]+\/[^\/\s]+$/.test(t)) return { tipo:'repo', repo:t };
-  return { tipo:'?', motivo:'não reconheci; use link, autor/modelo ou /caminho' };
 }
-function rotularColar(){
-  const r = interpretar($('colar').value);
-  $('bt-colar').textContent =
-    r.tipo === 'arquivo' ? 'Baixar este arquivo' :
-    r.tipo === 'caminho' ? 'Usar este arquivo' :
-    r.tipo === 'repo'    ? 'Ver arquivos deste modelo' : 'Usar';
+function destinoEscolhido(){
+  const dir = ler('destino','DATA');
+  return DESTINOS.find(d => d[0] === dir) || DESTINOS[0];
 }
-$('colar').addEventListener('input', rotularColar);
-$('bt-colar').onclick = async () => {
-  const r = interpretar($('colar').value);
-  $('colados').innerHTML=''; recado('av-link','');
-  if(r.tipo === 'vazio') return;
-  if(r.tipo === '?'){ recado('av-link', r.motivo, true); return; }
-  if(r.tipo === 'caminho'){ marcar(null); usarLocal(r.caminho, r.caminho.split('/').pop(), 0); return; }
-  if(r.tipo === 'arquivo'){
-    marcar(null);
-    usarRemoto(r.url, decodeURIComponent(r.url.split('/').pop().split(/[?#]/)[0]), 0); return;
-  }
-  await ocupado('bt-colar', 'abrindo…', async () => {
-    try{
-      const arquivos = await arquivosDoRepo(r.repo);
-      recado('av-link','');
-      for(const a of arquivos) $('colados').appendChild(linhaArquivo(r.repo, a));
-    }catch(e){
-      if(/não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(r.repo, 'colados', 'av-link');
-      else recado('av-link', e.message, true);
-    }
-  });
-};
 
 /* O nome do arquivo no Hugging Face pode trazer subpasta (Maya-M/modelo.gguf).
-   Gravado assim, a pasta nao existe e o download morre com ENOENT. Achatar o
-   nome resolve e mantem tudo num lugar so. */
+   Gravado assim, a pasta nao existe e o download morre com ENOENT. */
 const nomePlano = n => String(n||'modelo.gguf').split(/[\/\\]/).pop();
-
-/* Onde gravar. Ele pediu a pasta Download do aparelho, entao ela vem
-   primeiro — mas o Android so a libera com "acesso a todos os arquivos".
-   Descobrir isso DEPOIS de baixar 1 GB e inaceitavel, e foi o que quebrou a
-   versao anterior: a fila de tentativas gastava o download inteiro para
-   falhar no fim, e trocar o ouvinte de progresso entre as tentativas deixava
-   a tela parada em "conectando".
-
-   Agora a pergunta vem antes: grava um arquivo de dois bytes, apaga, e ja
-   sabe. Leva milissegundos, e dai em diante e um download so, com um ouvinte
-   so. */
-const DESTINOS = [
-  ['EXTERNAL_STORAGE', 'Download/', 'pasta Download do aparelho'],
-  ['EXTERNAL', '', 'pasta do app na memória interna'],
-  ['DATA', '', 'pasta interna do app']
-];
-async function escolherDestino(){
-  if(!TEM_FS || !FS.writeFile) return ['DATA','','pasta interna do app'];
-  for(const [dir, prefixo, rotulo] of DESTINOS){
-    const teste = prefixo + '.ia-offline-teste';
-    try{
-      await prazo(FS.writeFile({ path:teste, directory:dir, data:'ok',
-                                 encoding:'utf8', recursive:true }), 6000, 'teste de escrita');
-      try{ await FS.deleteFile({ path:teste, directory:dir }); }catch(e){}
-      log('vou gravar na ' + rotulo);
-      return [dir, prefixo, rotulo];
-    }catch(e){ log('a ' + rotulo + ' não aceita gravação: ' + e.message); }
-  }
-  return ['DATA','','pasta interna do app'];
-}
 
 async function baixarArquivo(url, nome, aoProgredir){
   const plano = nomePlano(nome);
@@ -987,18 +854,27 @@ async function baixarArquivo(url, nome, aoProgredir){
     return { caminho: (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null,
              onde: 'pasta do plugin' };
   }
-  const [dir, prefixo, rotulo] = await escolherDestino();
-  // Um ouvinte so, registrado uma vez: trocar de ouvinte no meio do caminho
-  // e o que fazia o progresso nunca chegar.
+  const [dir, prefixo, rotulo] = destinoEscolhido();
   let ouvinte = null;
   try{ ouvinte = await FS.addListener('progress',
     s => aoProgredir(s.bytes||0, s.contentLength||0)); }catch(e){ log('sem progresso: ' + e.message); }
   try{
-    const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
-                                      progress:true, recursive:true });
-    const c = String((r && r.path) || '').replace(/^file:\/\//,'');
-    if(!c) throw new Error('o download não devolveu caminho');
-    return { caminho:c, onde:rotulo };
+    // Uma falha de conexao no comeco e comum e nao significa nada sobre o
+    // arquivo; uma segunda tentativa custa pouco e resolve a maioria delas.
+    for(let tentativa = 1; tentativa <= 2; tentativa++){
+      try{
+        const r = await FS.downloadFile({ url, path: prefixo + plano, directory: dir,
+                                          progress:true, recursive:true });
+        const c = String((r && r.path) || '').replace(/^file:\/\//,'');
+        if(!c) throw new Error('o download não devolveu caminho');
+        return { caminho:c, onde:rotulo };
+      }catch(e){
+        const conexao = /connect|timeout|unreachable|reset|stream/i.test(e.message);
+        if(tentativa === 2 || !conexao) throw e;
+        log('falha de conexão; tentando mais uma vez: ' + e.message);
+        await new Promise(r => setTimeout(r, 1500));
+      }
+    }
   } finally { if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } }
 }
 
@@ -1043,12 +919,9 @@ $('bt-baixar').onclick = async () => {
     $('tx-prog').textContent = 'pronto em ' + Math.round((Date.now()-t0)/1000) + 's · ' + r.onde;
     // Ele prefere a pasta Download. Quando nao deu, dizer por que e o que
     // fazer vale mais do que deixar a duvida no ar.
-    if(!/Download/.test(r.onde)){
-      $('escolhido').className = 'nota';
-      $('escolhido').textContent = 'Guardado na ' + r.onde + '. Para que os modelos ' +
-        'caiam na pasta Download do aparelho, conceda "acesso a todos os arquivos" em ' +
-        'Ajustes → Apps → IA Offline → Acesso especial. O app funciona igual sem isso.';
-    }
+    $('escolhido').className = 'nota bom';
+    $('escolhido').textContent = 'Guardado na ' + r.onde + '. O app acha este arquivo sozinho ' +
+      'daqui em diante — não precisa baixar de novo.';
     $('bt-carregar').disabled = !CAMINHO;
     log('guardado em: ' + CAMINHO);
     if(CAMINHO) irPara('cartao-modelo');
@@ -1183,15 +1056,13 @@ function iniciar(){
   alvo.dataset.tema = ler('tema','noite');
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
-  pintarOpcoes(); pintarSugestoes(); rotularColar();
+  pintarOpcoes(); pintarSugestoes(); pintarDestinos();
   $('sistema').value = ler('sistema', SISTEMA_PADRAO);
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);
   $('criatividade').value = ler('criatividade','0.7');
   $('criatividade').onchange = () => guardar('criatividade', $('criatividade').value);
   $('limite').value = ler('limite','512');
   $('limite').onchange = () => guardar('limite', $('limite').value);
-  const ab = ler('aba','ab-buscar');
-  if(ABAS.some(([b])=>b===ab)) $(ab).click();
 
   const cap = window.Capacitor;
   const nativo = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
