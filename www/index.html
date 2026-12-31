@@ -5,40 +5,23 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IA Offline</title>
 <style>
-[data-tema="noite"]{
-  --fundo:#0d1220; --carta:#161d2e; --borda:#273349;
-  --letra:#e6ebf5; --fraco:#8c9ab4; --realce:#4ade9f; --sobre-realce:#06251a;
-  --aviso:#f6c667; --erro:#ff7a7a; --barra:#0a0f1b;
-}
-[data-tema="carvao"]{
-  --fundo:#0f0f10; --carta:#1a1a1d; --borda:#2e2e33;
-  --letra:#ececec; --fraco:#9a9aa2; --realce:#f0a500; --sobre-realce:#241700;
-  --aviso:#f0a500; --erro:#ff8080; --barra:#0a0a0b;
-}
-[data-tema="terracota"]{
-  --fundo:#1a1513; --carta:#241c19; --borda:#3b2d27;
-  --letra:#efe6e1; --fraco:#a8958c; --realce:#d97359; --sobre-realce:#2a0f07;
-  --aviso:#e0a95f; --erro:#ff8a7a; --barra:#140f0e;
-}
-[data-tema="papel"]{
-  --fundo:#f6f3ec; --carta:#ffffff; --borda:#ded8cb;
-  --letra:#20242b; --fraco:#6d6a60; --realce:#1f6f54; --sobre-realce:#ffffff;
-  --aviso:#9a6b00; --erro:#b3261e; --barra:#efeadf;
-}
-[data-tema="nevoa"]{
-  --fundo:#eef1f6; --carta:#ffffff; --borda:#d3dae6;
-  --letra:#17202e; --fraco:#5f6b7f; --realce:#3f51d9; --sobre-realce:#ffffff;
-  --aviso:#8a5a00; --erro:#b3261e; --barra:#e4e9f2;
-}
-[data-corpo="pequena"]{ --base:14px; }
-[data-corpo="media"]  { --base:16px; }
-[data-corpo="grande"] { --base:18px; }
+[data-tema="noite"]{ --fundo:#0d1220; --carta:#161d2e; --borda:#273349; --letra:#e6ebf5;
+  --fraco:#8c9ab4; --realce:#4ade9f; --sobre-realce:#06251a; --aviso:#f6c667; --erro:#ff7a7a; --barra:#0a0f1b; }
+[data-tema="carvao"]{ --fundo:#0f0f10; --carta:#1a1a1d; --borda:#2e2e33; --letra:#ececec;
+  --fraco:#9a9aa2; --realce:#f0a500; --sobre-realce:#241700; --aviso:#f0a500; --erro:#ff8080; --barra:#0a0a0b; }
+[data-tema="terracota"]{ --fundo:#1a1513; --carta:#241c19; --borda:#3b2d27; --letra:#efe6e1;
+  --fraco:#a8958c; --realce:#d97359; --sobre-realce:#2a0f07; --aviso:#e0a95f; --erro:#ff8a7a; --barra:#140f0e; }
+[data-tema="papel"]{ --fundo:#f6f3ec; --carta:#ffffff; --borda:#ded8cb; --letra:#20242b;
+  --fraco:#6d6a60; --realce:#1f6f54; --sobre-realce:#ffffff; --aviso:#9a6b00; --erro:#b3261e; --barra:#efeadf; }
+[data-tema="nevoa"]{ --fundo:#eef1f6; --carta:#ffffff; --borda:#d3dae6; --letra:#17202e;
+  --fraco:#5f6b7f; --realce:#3f51d9; --sobre-realce:#ffffff; --aviso:#8a5a00; --erro:#b3261e; --barra:#e4e9f2; }
+[data-corpo="pequena"]{ --base:14px; } [data-corpo="media"]{ --base:16px; } [data-corpo="grande"]{ --base:18px; }
 [data-familia="sistema"]{ --texto:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
-[data-familia="mono"]   { --texto:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
-[data-familia="serif"]  { --texto:Georgia,"Noto Serif",Cambria,serif; }
+[data-familia="mono"]{ --texto:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
+[data-familia="serif"]{ --texto:Georgia,"Noto Serif",Cambria,serif; }
 
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-html,body{ margin:0; background:var(--fundo); }
+html,body{ margin:0; background:var(--fundo); scroll-behavior:smooth; }
 body{ font-family:var(--texto); font-size:var(--base); line-height:1.5; color:var(--letra);
   padding-bottom:max(env(safe-area-inset-bottom), 24px); }
 
@@ -47,14 +30,15 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.5; color:va
   background:var(--barra); border-bottom:1px solid var(--borda); }
 .marca{ flex:1; min-width:0; }
 .marca b{ display:block; font-size:1.05rem; font-weight:650; letter-spacing:-.01em; }
-.marca span{ display:block; font-size:.76rem; color:var(--fraco);
-  font-family:ui-monospace,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.marca span{ display:block; font-size:.76rem; color:var(--fraco); font-family:ui-monospace,monospace;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
 .icone{ flex:none; width:44px; height:44px; border-radius:12px; background:transparent;
   border:1px solid var(--borda); color:var(--letra); font-size:20px; line-height:1; cursor:pointer; }
-.icone:active{ background:var(--carta); }
 
 main{ padding:16px; display:grid; gap:14px; max-width:720px; margin:0 auto; }
-.carta{ background:var(--carta); border:1px solid var(--borda); border-radius:16px; padding:16px; }
+.carta{ background:var(--carta); border:1px solid var(--borda); border-radius:16px; padding:16px;
+  scroll-margin-top:84px; }
+.carta.destaque{ border-color:var(--realce); }
 .titulo{ font-size:.72rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:0 0 12px; }
 label{ display:block; font-size:.86rem; color:var(--fraco); margin:12px 0 6px; }
@@ -68,8 +52,8 @@ textarea{ resize:vertical; min-height:84px; }
 button.acao{ width:100%; padding:14px; border-radius:12px; border:none; cursor:pointer;
   background:var(--realce); color:var(--sobre-realce); font-weight:650; }
 button.acao:disabled{ opacity:.4; }
-button.suave{ width:100%; padding:13px; border-radius:12px; cursor:pointer;
-  background:transparent; color:var(--letra); border:1px solid var(--borda); }
+button.suave{ width:100%; padding:13px; border-radius:12px; cursor:pointer; background:transparent;
+  color:var(--letra); border:1px solid var(--borda); }
 button.suave:disabled{ opacity:.4; }
 .dupla{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .espaco{ margin-top:10px; }
@@ -77,43 +61,41 @@ button.suave:disabled{ opacity:.4; }
 .linha{ display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:.95rem; }
 .pt{ width:10px; height:10px; border-radius:50%; background:var(--fraco); flex:none; }
 .pt.ok{ background:var(--realce); } .pt.bad{ background:var(--erro); } .pt.warn{ background:var(--aviso); }
-pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
-  border:1px solid var(--borda); font-size:.78rem; white-space:pre-wrap; word-break:break-word;
-  color:var(--fraco); font-family:ui-monospace,monospace; }
+pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo); border:1px solid var(--borda);
+  font-size:.78rem; white-space:pre-wrap; word-break:break-word; color:var(--fraco); font-family:ui-monospace,monospace; }
 
-/* abas: três maneiras de chegar a um modelo */
 .abas{ display:flex; gap:8px; margin-bottom:14px; }
 .abas button{ flex:1; padding:10px 6px; border-radius:11px; cursor:pointer; font-size:.84rem;
   background:transparent; color:var(--fraco); border:1px solid var(--borda); }
 .abas button[aria-pressed="true"]{ color:var(--realce); border-color:var(--realce); }
 .painel[hidden]{ display:none; }
 
-.arq{ display:flex; justify-content:space-between; align-items:center; gap:10px;
-  padding:12px 14px; border-radius:12px; border:1px solid var(--borda); margin-top:8px; cursor:pointer; }
+.arq{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px;
+  border-radius:12px; border:1px solid var(--borda); margin-top:8px; cursor:pointer; }
 .arq .n{ font-family:ui-monospace,monospace; font-size:.8rem; word-break:break-all; }
 .arq .s{ font-size:.74rem; color:var(--fraco); white-space:nowrap; flex:none; }
-.arq.cabe .s{ color:var(--realce); }
-.arq.aperta .s{ color:var(--aviso); }
-.arq.nao .s{ color:var(--erro); }
-.arq.escolhido{ border-color:var(--realce); background:color-mix(in srgb, var(--realce) 8%, transparent); }
+.arq.cabe .s{ color:var(--realce); } .arq.aperta .s{ color:var(--aviso); } .arq.nao .s{ color:var(--erro); }
+.arq.escolhido{ border-color:var(--realce); background:color-mix(in srgb, var(--realce) 10%, transparent); }
+.filhos{ margin-left:12px; padding-left:10px; border-left:2px solid var(--borda); }
+.filhos:empty{ display:none; }
 
 .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
-.chip{ padding:9px 13px; border-radius:999px; border:1px solid var(--borda);
-  background:transparent; color:var(--letra); font-size:.82rem; cursor:pointer; }
+.chip{ padding:9px 13px; border-radius:999px; border:1px solid var(--borda); background:transparent;
+  color:var(--letra); font-size:.82rem; cursor:pointer; }
 .chip[aria-pressed="true"]{ border-color:var(--realce); color:var(--realce); }
 
-.trilho{ height:8px; border-radius:999px; background:var(--fundo);
-  border:1px solid var(--borda); overflow:hidden; margin:12px 0 8px; }
+.trilho{ height:8px; border-radius:999px; background:var(--fundo); border:1px solid var(--borda);
+  overflow:hidden; margin:12px 0 8px; }
 .trilho i{ display:block; height:100%; width:0; background:var(--realce); transition:width .3s; }
 
 .nota{ font-size:.82rem; color:var(--fraco); margin-top:10px; }
-.nota.ruim{ color:var(--erro); }
-.nota.bom{ color:var(--realce); }
+.nota.ruim{ color:var(--erro); } .nota.bom{ color:var(--realce); }
+.nota:empty{ display:none; }
 code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; word-break:break-all;
   background:var(--fundo); border:1px solid var(--borda); border-radius:10px; padding:10px; margin-top:8px; }
 
-.veu{ position:fixed; inset:0; background:rgba(0,0,0,.55); opacity:0;
-  pointer-events:none; transition:opacity .2s; z-index:50; }
+.veu{ position:fixed; inset:0; background:rgba(0,0,0,.55); opacity:0; pointer-events:none;
+  transition:opacity .2s; z-index:50; }
 .veu.aberto{ opacity:1; pointer-events:auto; }
 .folha{ position:fixed; left:0; right:0; bottom:0; z-index:60; background:var(--carta);
   border-top:1px solid var(--borda); border-radius:20px 20px 0 0;
@@ -122,8 +104,7 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
   max-height:86vh; overflow-y:auto; }
 .folha.aberto{ transform:translateY(0); }
 .puxador{ width:40px; height:4px; border-radius:999px; background:var(--borda); margin:8px auto 16px; }
-.folha h3{ font-size:.72rem; letter-spacing:.14em; color:var(--fraco);
-  font-family:ui-monospace,monospace; margin:20px 0 10px; }
+.folha h3{ font-size:.72rem; letter-spacing:.14em; color:var(--fraco); font-family:ui-monospace,monospace; margin:20px 0 10px; }
 .folha h3:first-of-type{ margin-top:4px; }
 .cores{ display:flex; gap:10px; flex-wrap:wrap; }
 .cor{ width:52px; height:52px; border-radius:14px; cursor:pointer; border:2px solid var(--borda); position:relative; }
@@ -151,8 +132,8 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
     <p class="titulo">1 · ENCONTRAR O MODELO</p>
     <div class="abas">
       <button id="ab-buscar" aria-pressed="true">Buscar</button>
-      <button id="ab-repo"   aria-pressed="false">Repositório</button>
-      <button id="ab-link"   aria-pressed="false">Link ou caminho</button>
+      <button id="ab-repo" aria-pressed="false">Repositório</button>
+      <button id="ab-link" aria-pressed="false">Colar</button>
     </div>
 
     <div class="painel" id="pn-buscar">
@@ -160,7 +141,9 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
       <input type="search" id="busca" placeholder="llama, qwen, portugues…" enterkeyhint="search"
              spellcheck="false" autocapitalize="off">
       <button class="suave espaco" id="bt-buscar">Procurar</button>
+      <p class="nota">Toque num resultado para ver os arquivos dele aqui mesmo.</p>
       <div id="achados"></div>
+      <p class="nota" id="av-buscar"></p>
     </div>
 
     <div class="painel" id="pn-repo" hidden>
@@ -168,22 +151,23 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
       <input type="text" id="repo" value="bartowski/Llama-3.2-1B-Instruct-GGUF" spellcheck="false" autocapitalize="off">
       <div class="chips" id="sugestoes"></div>
       <button class="suave espaco" id="bt-listar">Listar arquivos</button>
+      <div id="lista"></div>
+      <p class="nota" id="av-repo"></p>
     </div>
 
     <div class="painel" id="pn-link" hidden>
-      <label for="url">Link direto de um arquivo .gguf</label>
-      <input type="text" id="url" placeholder="https://…/modelo.gguf" spellcheck="false" autocapitalize="off">
-      <button class="suave espaco" id="bt-url">Usar este link</button>
-      <label for="caminho">Ou o caminho de um arquivo já no aparelho</label>
-      <input type="text" id="caminho" placeholder="/storage/emulated/0/Download/modelo.gguf" spellcheck="false" autocapitalize="off">
-      <button class="suave espaco" id="bt-caminho">Usar este arquivo</button>
+      <label for="colar">Cole qualquer uma destas coisas</label>
+      <input type="text" id="colar" placeholder="link .gguf · página do modelo · autor/nome · /caminho/no/aparelho"
+             spellcheck="false" autocapitalize="off">
+      <button class="suave espaco" id="bt-colar">Usar</button>
+      <p class="nota">Entende link direto de arquivo, endereço de página do Hugging Face,
+        nome no formato autor/modelo, e caminho de arquivo começando com /.</p>
+      <div id="colados"></div>
+      <p class="nota" id="av-link"></p>
     </div>
-
-    <div id="lista"></div>
-    <p class="nota" id="aviso-lista"></p>
   </section>
 
-  <section class="carta">
+  <section class="carta" id="cartao-baixar">
     <p class="titulo">2 · BAIXAR</p>
     <div id="escolhido" class="nota">Nenhum arquivo escolhido ainda.</div>
     <div class="trilho"><i id="prog"></i></div>
@@ -203,12 +187,10 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
     <div id="pasta"></div>
   </section>
 
-  <section class="carta">
+  <section class="carta" id="cartao-carregar">
     <p class="titulo">4 · CARREGAR</p>
     <label for="ctx">Contexto (n_ctx)</label>
-    <select id="ctx">
-      <option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option>
-    </select>
+    <select id="ctx"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select>
     <label for="thr">Threads</label>
     <select id="thr"></select>
     <button class="acao espaco" id="bt-carregar" disabled>Carregar modelo na memória</button>
@@ -245,9 +227,13 @@ code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; w
 /* ===========================================================================
    IA Offline — llama.cpp rodando dentro do aparelho.
 
-   Regra que vale para todo este arquivo: nenhuma chamada pode ficar pendurada.
-   Um "consultando…" eterno esconde a causa; um erro com prazo a revela. Toda
-   ida à rede ou ao plugin passa por prazo() e escreve no registro o que houve.
+   Duas lições que moldam este arquivo:
+
+   1. Nenhuma chamada pode ficar pendurada. Toda ida à rede ou ao plugin passa
+      por prazo(), e o registro diz qual rota funcionou.
+   2. O nome do repositório é um PAR de segmentos de caminho (autor/modelo).
+      encodeURIComponent transformava a barra em %2F e o Hugging Face recusava
+      o endereço — era por isso que a busca funcionava e a listagem não.
    =========================================================================== */
 const $ = id => document.getElementById(id);
 const LINHAS = [];
@@ -261,8 +247,10 @@ const mb = b => (b/1048576).toFixed(0) + ' MB';
 const gb = b => (b/1073741824).toFixed(2) + ' GB';
 const guardar = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
 const ler = (k,p) => { try{ return localStorage.getItem(k) || p; }catch(e){ return p; } };
-
-/* Nada espera para sempre. */
+function recado(onde, texto, ruim){
+  const e = $(onde); e.textContent = texto || '';
+  e.className = 'nota' + (ruim ? ' ruim' : '');
+}
 function prazo(promessa, ms, nome){
   let t;
   const corte = new Promise((_, rej) => {
@@ -271,14 +259,10 @@ function prazo(promessa, ms, nome){
   return Promise.race([ Promise.resolve(promessa), corte ]).finally(() => clearTimeout(t));
 }
 
-let LLAMA = null, HTTP = null, FS = null, TEM_HTTP = false, TEM_FS = false;
-let ESCOLHIDO = null, CAMINHO = null, CTXID = null;
+let LLAMA=null, HTTP=null, FS=null, TEM_HTTP=false, TEM_FS=false;
+let ESCOLHIDO=null, CAMINHO=null, CTXID=null;
 const ID_CONTEXTO = 1;
-
-function estado(qual, classe, txt){
-  $('pt-'+qual).className = 'pt ' + classe;
-  $('tx-'+qual).textContent = txt;
-}
+function estado(q, c, t){ $('pt-'+q).className='pt '+c; $('tx-'+q).textContent=t; }
 
 /* ===================== aparência ===================== */
 const TEMAS = [
@@ -288,54 +272,46 @@ const TEMAS = [
   { id:'papel', nome:'Papel', fundo:'#f6f3ec', realce:'#1f6f54' },
   { id:'nevoa', nome:'Névoa', fundo:'#eef1f6', realce:'#3f51d9' }
 ];
-const CORPOS = [['pequena','Pequeno'],['media','Médio'],['grande','Grande']];
-const FAMILIAS = [['sistema','Sistema'],['mono','Monoespaçada'],['serif','Serifada']];
-
+const CORPOS=[['pequena','Pequeno'],['media','Médio'],['grande','Grande']];
+const FAMILIAS=[['sistema','Sistema'],['mono','Monoespaçada'],['serif','Serifada']];
 function pintarOpcoes(){
   const alvo = document.documentElement;
-  const cx = $('temas'); cx.innerHTML = '';
+  const cx = $('temas'); cx.innerHTML='';
   for(const t of TEMAS){
-    const b = document.createElement('button');
+    const b=document.createElement('button');
     b.className='cor'; b.type='button'; b.title=t.nome; b.setAttribute('aria-label',t.nome);
     b.style.background=t.fundo; b.innerHTML='<i></i>';
     b.querySelector('i').style.background=t.realce;
-    b.setAttribute('aria-pressed', String(alvo.dataset.tema === t.id));
-    b.onclick = () => { alvo.dataset.tema=t.id; guardar('tema',t.id); pintarOpcoes(); };
+    b.setAttribute('aria-pressed', String(alvo.dataset.tema===t.id));
+    b.onclick=()=>{ alvo.dataset.tema=t.id; guardar('tema',t.id); pintarOpcoes(); };
     cx.appendChild(b);
   }
-  const faz = (caixa, pares, chave, prop) => {
-    const c = $(caixa); c.innerHTML = '';
+  const faz=(caixa,pares,chave,prop)=>{
+    const c=$(caixa); c.innerHTML='';
     for(const [id,nome] of pares){
-      const b = document.createElement('button');
+      const b=document.createElement('button');
       b.className='chip'; b.type='button'; b.textContent=nome;
-      b.setAttribute('aria-pressed', String(alvo.dataset[prop] === id));
-      b.onclick = () => { alvo.dataset[prop]=id; guardar(chave,id); pintarOpcoes(); };
+      b.setAttribute('aria-pressed', String(alvo.dataset[prop]===id));
+      b.onclick=()=>{ alvo.dataset[prop]=id; guardar(chave,id); pintarOpcoes(); };
       c.appendChild(b);
     }
   };
-  faz('corpos', CORPOS, 'corpo', 'corpo');
-  faz('familias', FAMILIAS, 'familia', 'familia');
+  faz('corpos',CORPOS,'corpo','corpo'); faz('familias',FAMILIAS,'familia','familia');
 }
 function abrirMenu(a){ $('menu').classList.toggle('aberto',a); $('veu').classList.toggle('aberto',a); }
-$('bt-menu').onclick = () => abrirMenu(true);
-$('bt-fechar').onclick = () => abrirMenu(false);
-$('veu').onclick = () => abrirMenu(false);
+$('bt-menu').onclick=()=>abrirMenu(true);
+$('bt-fechar').onclick=()=>abrirMenu(false);
+$('veu').onclick=()=>abrirMenu(false);
 
-/* ===================== abas ===================== */
-const ABAS = [['ab-buscar','pn-buscar'],['ab-repo','pn-repo'],['ab-link','pn-link']];
-for(const [bt, pn] of ABAS){
-  $(bt).onclick = () => {
-    for(const [b,p] of ABAS){
-      const ativo = b === bt;
-      $(b).setAttribute('aria-pressed', String(ativo));
-      $(p).hidden = !ativo;
-    }
-    guardar('aba', bt);
+const ABAS=[['ab-buscar','pn-buscar'],['ab-repo','pn-repo'],['ab-link','pn-link']];
+for(const [bt,pn] of ABAS){
+  $(bt).onclick=()=>{
+    for(const [b,p] of ABAS){ const a=b===bt; $(b).setAttribute('aria-pressed',String(a)); $(p).hidden=!a; }
+    guardar('aba',bt);
   };
 }
 
-/* ===================== sugestões ===================== */
-const SUGESTOES = [
+const SUGESTOES=[
   ['bartowski/Llama-3.2-1B-Instruct-GGUF','Llama 1B'],
   ['bartowski/Llama-3.2-3B-Instruct-GGUF','Llama 3B'],
   ['bartowski/Qwen2.5-1.5B-Instruct-GGUF','Qwen 1.5B'],
@@ -344,37 +320,64 @@ const SUGESTOES = [
   ['bartowski/Phi-3.5-mini-instruct-GGUF','Phi 3.5 mini']
 ];
 function pintarSugestoes(){
-  const c = $('sugestoes'); c.innerHTML = '';
+  const c=$('sugestoes'); c.innerHTML='';
   for(const [repo,nome] of SUGESTOES){
-    const b = document.createElement('button');
+    const b=document.createElement('button');
     b.className='chip'; b.type='button'; b.textContent=nome;
-    b.onclick = () => { $('repo').value = repo; listar(); };
+    b.onclick=()=>{ $('repo').value=repo; listar(); };
     c.appendChild(b);
   }
 }
 
 /* ===================== rede ===================== */
-/* Duas rotas, nessa ordem, cada uma com prazo. A nativa não passa por CORS;
-   a da página passa, e só serve de reserva. O registro diz qual funcionou. */
 async function pegarJson(url){
-  const rotas = [];
-  if(TEM_HTTP) rotas.push(['nativa', async () => {
-    const r = await prazo(HTTP.get({ url, headers:{ 'Accept':'application/json' } }), 25000, 'rede nativa');
+  const rotas=[];
+  if(TEM_HTTP) rotas.push(['nativa', async ()=>{
+    const r = await prazo(HTTP.get({ url, headers:{ 'Accept':'application/json' } }), 15000, 'rede nativa');
     if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
     return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
   }]);
-  rotas.push(['da página', async () => {
-    const r = await prazo(fetch(url, { headers:{ 'Accept':'application/json' } }), 25000, 'fetch');
+  rotas.push(['da página', async ()=>{
+    const r = await prazo(fetch(url, { headers:{ 'Accept':'application/json' } }), 15000, 'fetch');
     if(!r.ok) throw new Error('HTTP ' + r.status);
     return await r.json();
   }]);
   let ultimo;
-  for(const [nome, ir] of rotas){
+  for(const [nome,ir] of rotas){
     try{ const d = await ir(); log('rede ' + nome + ': ok'); return d; }
     catch(e){ ultimo = e; log('rede ' + nome + ' falhou: ' + e.message); }
   }
   throw ultimo || new Error('sem rota de rede');
 }
+
+/* O repositório é autor/modelo: dois segmentos de caminho. Codificar a barra
+   quebra o endereço, então ela fica como está e só o resto é limpo. */
+const limparRepo = r => String(r||'').trim().replace(/^\/+|\/+$/g,'');
+
+/* Dois caminhos para descobrir os arquivos. A árvore traz os tamanhos; a
+   ficha do modelo só traz os nomes, mas responde quando a árvore não. */
+async function arquivosDoRepo(repo){
+  const r = limparRepo(repo);
+  if(!/^[^\/\s]+\/[^\/\s]+$/.test(r)) throw new Error('nome deve ser autor/modelo');
+  try{
+    const itens = await pegarJson('https://huggingface.co/api/models/' + r + '/tree/main');
+    const g = (Array.isArray(itens)?itens:[])
+      .filter(i => /\.gguf$/i.test(i.path||''))
+      .map(i => ({ nome:i.path, tam:i.size||0 }));
+    if(g.length) return g.sort((a,b)=>a.tam-b.tam);
+    throw new Error('nenhum .gguf na árvore');
+  }catch(e){
+    log('árvore falhou (' + e.message + ') — tentando a ficha do modelo');
+    const info = await pegarJson('https://huggingface.co/api/models/' + r);
+    const g = ((info && info.siblings) || [])
+      .filter(s => /\.gguf$/i.test(s.rfilename||''))
+      .map(s => ({ nome:s.rfilename, tam:0 }));
+    if(!g.length) throw new Error('nenhum .gguf neste repositório');
+    return g;
+  }
+}
+const urlDoArquivo = (repo, nome) =>
+  'https://huggingface.co/' + limparRepo(repo) + '/resolve/main/' + encodeURI(nome);
 
 /* ===================== partida ===================== */
 function iniciar(){
@@ -383,8 +386,8 @@ function iniciar(){
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
   pintarOpcoes(); pintarSugestoes();
-  const abaGuardada = ler('aba','ab-buscar');
-  if(ABAS.some(([b]) => b === abaGuardada)) $(abaGuardada).click();
+  const ab = ler('aba','ab-buscar');
+  if(ABAS.some(([b])=>b===ab)) $(ab).click();
 
   const cap = window.Capacitor;
   const nativo = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
@@ -392,18 +395,14 @@ function iniciar(){
   LLAMA = cap && cap.Plugins ? cap.Plugins.LlamaCpp : null;
   HTTP  = cap && cap.Plugins ? cap.Plugins.CapacitorHttp : null;
   FS    = cap && cap.Plugins ? cap.Plugins.Filesystem : null;
-  // Capacitor.Plugins devolve um proxy que responde a qualquer nome, então
-  // "existe o objeto" não prova nada. isPluginAvailable olha o registro real.
   TEM_HTTP = nativo && existe('CapacitorHttp');
   TEM_FS   = nativo && existe('Filesystem');
 
   const nucleos = navigator.hardwareConcurrency || 4;
-  const sel = $('thr');
-  const bom = Math.max(1, nucleos - 2);
-  for(let n = 1; n <= nucleos; n++){
-    const o = document.createElement('option');
-    o.value = n; o.textContent = n + (n === bom ? ' (recomendado)' : '');
-    sel.appendChild(o);
+  const sel = $('thr'); const bom = Math.max(1, nucleos-2);
+  for(let n=1; n<=nucleos; n++){
+    const o=document.createElement('option');
+    o.value=n; o.textContent=n+(n===bom?' (recomendado)':''); sel.appendChild(o);
   }
   sel.value = ler('threads', String(bom));
   sel.onchange = () => guardar('threads', sel.value);
@@ -413,16 +412,15 @@ function iniciar(){
   $('info').textContent =
     'plataforma : ' + (nativo ? cap.getPlatform() : 'navegador (sem plugin nativo)') + '\n' +
     'núcleos    : ' + nucleos + '\n' +
-    'rede nativa: ' + (TEM_HTTP ? 'sim' : 'não — usando a da página') + '\n' +
-    'arquivos   : ' + (TEM_FS ? 'sim' : 'não') + '\n' +
-    'llama.cpp  : ' + (existe('LlamaCpp') ? 'registrado' : 'ausente');
-
+    'rede nativa: ' + (TEM_HTTP?'sim':'não — usando a da página') + '\n' +
+    'arquivos   : ' + (TEM_FS?'sim':'não') + '\n' +
+    'llama.cpp  : ' + (existe('LlamaCpp')?'registrado':'ausente');
   $('sobre').textContent = 'Teste de viabilidade do llama.cpp dentro de um app Capacitor. ' +
     'Só arm64-v8a, CPU, sem internet depois do modelo baixado.';
 
   if(!LLAMA || !existe('LlamaCpp')){
-    estado('plug','bad', nativo ? 'plugin NÃO encontrado' : 'abra pelo APK, não pelo navegador');
-    log('LlamaCpp ausente' + (nativo ? '' : ' — esperado fora do APK'));
+    estado('plug','bad', nativo?'plugin NÃO encontrado':'abra pelo APK, não pelo navegador');
+    log('LlamaCpp ausente' + (nativo?'':' — esperado fora do APK'));
   }else{
     estado('plug','ok','plugin LlamaCpp disponível');
     log('plugin pronto · rede nativa ' + (TEM_HTTP?'sim':'não') + ' · arquivos ' + (TEM_FS?'sim':'não'));
@@ -436,168 +434,209 @@ function iniciar(){
   }
 }
 
-/* ===================== buscar no Hugging Face ===================== */
-async function buscar(){
-  const q = $('busca').value.trim();
-  if(!q) return;
-  $('achados').innerHTML = ''; $('aviso-lista').textContent = '';
-  $('bt-buscar').disabled = true; $('bt-buscar').textContent = 'procurando…';
-  try{
-    const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(q) +
-              '&filter=gguf&sort=downloads&direction=-1&limit=24';
-    const rs = await pegarJson(u);
-    const lista = Array.isArray(rs) ? rs : [];
-    if(!lista.length) throw new Error('nada encontrado para "' + q + '"');
-    log('busca "' + q + '": ' + lista.length + ' repositórios');
-    for(const m of lista){
-      const d = document.createElement('div');
-      d.className = 'arq';
-      d.innerHTML = '<span class="n"></span><span class="s"></span>';
-      d.querySelector('.n').textContent = m.id || m.modelId || '?';
-      d.querySelector('.s').textContent = (m.downloads||0).toLocaleString('pt-BR') + ' ↓';
-      d.onclick = () => { $('repo').value = m.id || m.modelId; $('ab-repo').click(); listar(); };
-      $('achados').appendChild(d);
-    }
-  }catch(e){
-    log('busca falhou: ' + e.message);
-    $('aviso-lista').className = 'nota ruim';
-    $('aviso-lista').textContent = 'Busca: ' + e.message;
-  }
-  $('bt-buscar').disabled = false; $('bt-buscar').textContent = 'Procurar';
-}
-$('bt-buscar').onclick = buscar;
-$('busca').addEventListener('keydown', e => { if(e.key === 'Enter') buscar(); });
-
-/* ===================== listar um repositório ===================== */
-async function listar(){
-  const repo = $('repo').value.trim();
-  if(!repo) return;
-  $('lista').innerHTML=''; $('aviso-lista').textContent=''; $('aviso-lista').className='nota';
-  $('bt-listar').disabled = true; $('bt-listar').textContent = 'consultando…';
-  try{
-    const itens = await pegarJson('https://huggingface.co/api/models/' +
-                                  encodeURIComponent(repo) + '/tree/main');
-    const ggufs = (Array.isArray(itens) ? itens : [])
-      .filter(i => /\.gguf$/i.test(i.path||'')).sort((a,b)=>(a.size||0)-(b.size||0));
-    if(!ggufs.length) throw new Error('nenhum .gguf neste repositório');
-    log(repo + ': ' + ggufs.length + ' arquivos .gguf');
-    for(const g of ggufs) $('lista').appendChild(linhaRemota(repo, g));
-  }catch(e){
-    log('falha ao listar: ' + e.message);
-    $('aviso-lista').className='nota ruim';
-    $('aviso-lista').textContent = 'Não consegui listar: ' + e.message;
-  }
-  $('bt-listar').disabled = false; $('bt-listar').textContent = 'Listar arquivos';
-}
-$('bt-listar').onclick = listar;
-
+/* ===================== escolha ===================== */
 function classePorTamanho(b){
+  if(!b) return '';
   // 8 GB físicos, mas o Android reserva boa parte. Acima de ~3 GB o sistema
   // tende a matar o app antes de o modelo terminar de carregar.
   return b < 1.6e9 ? 'cabe' : b < 3e9 ? 'aperta' : 'nao';
 }
-function marcarEscolha(el){
+const veredito = b => !b ? 'tamanho desconhecido'
+  : (b < 1.6e9 ? 'ok' : b < 3e9 ? 'justo' : 'grande demais');
+function marcar(el){
   for(const o of document.querySelectorAll('.arq.escolhido')) o.classList.remove('escolhido');
   if(el) el.classList.add('escolhido');
 }
-function linhaRemota(repo, g){
-  const d = document.createElement('div');
-  const cls = classePorTamanho(g.size||0);
-  d.className = 'arq ' + cls;
-  d.innerHTML = '<span class="n"></span><span class="s"></span>';
-  d.querySelector('.n').textContent = g.path;
-  d.querySelector('.s').textContent = gb(g.size||0) + ' · ' +
-    (cls==='cabe'?'ok':cls==='aperta'?'justo':'grande');
-  d.onclick = () => {
-    marcarEscolha(d);
-    usarRemoto('https://huggingface.co/' + repo + '/resolve/main/' + g.path, g.path, g.size||0);
-  };
-  return d;
+function irPara(id){
+  const c = $(id);
+  c.scrollIntoView({ block:'center' });
+  c.classList.add('destaque');
+  setTimeout(()=>c.classList.remove('destaque'), 2200);
 }
 function usarRemoto(url, nome, tam){
-  ESCOLHIDO = { url, file:nome, size:tam }; CAMINHO = null;
-  $('escolhido').textContent = nome + (tam ? ' · ' + gb(tam) : '') + ' — pronto para baixar';
+  ESCOLHIDO = { url, file:nome, size:tam||0 }; CAMINHO = null;
+  $('escolhido').textContent = nome + (tam?' · '+gb(tam):'') + ' — toque em Baixar';
+  $('escolhido').className = 'nota bom';
   $('bt-baixar').disabled = !LLAMA;
   $('bt-carregar').disabled = true;
+  $('prog').style.width='0%'; $('tx-prog').textContent='—';
   log('escolhido para baixar: ' + nome);
+  irPara('cartao-baixar');
 }
 function usarLocal(caminho, nome, tam){
   CAMINHO = caminho; ESCOLHIDO = null;
-  $('escolhido').textContent = (nome||caminho) + (tam ? ' · ' + gb(tam) : '') + ' — já no aparelho';
+  $('escolhido').textContent = (nome||caminho) + (tam?' · '+gb(tam):'') + ' — já está no aparelho';
+  $('escolhido').className = 'nota bom';
   $('bt-baixar').disabled = true;
   $('bt-carregar').disabled = !LLAMA;
   log('usando arquivo local: ' + caminho);
+  irPara('cartao-carregar');
 }
 
-/* ===================== link ou caminho avulso ===================== */
-$('bt-url').onclick = () => {
-  const u = $('url').value.trim();
-  if(!/^https?:\/\/.+\.gguf(\?.*)?$/i.test(u)){
-    $('aviso-lista').className='nota ruim';
-    $('aviso-lista').textContent='O link precisa terminar em .gguf';
-    return;
+function linhaArquivo(repo, a){
+  const d = document.createElement('div');
+  const cls = classePorTamanho(a.tam);
+  d.className = 'arq ' + cls;
+  d.innerHTML = '<span class="n"></span><span class="s"></span>';
+  d.querySelector('.n').textContent = a.nome;
+  d.querySelector('.s').textContent = (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam);
+  d.onclick = () => { marcar(d); usarRemoto(urlDoArquivo(repo, a.nome), a.nome, a.tam); };
+  return d;
+}
+
+/* ===================== buscar ===================== */
+async function buscar(){
+  const q = $('busca').value.trim();
+  if(!q) return;
+  $('achados').innerHTML=''; recado('av-buscar','');
+  $('bt-buscar').disabled=true; $('bt-buscar').textContent='procurando…';
+  try{
+    const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(q) +
+              '&filter=gguf&sort=downloads&direction=-1&limit=24';
+    const lista = await pegarJson(u);
+    const rs = Array.isArray(lista) ? lista : [];
+    if(!rs.length) throw new Error('nada encontrado para "' + q + '"');
+    log('busca "' + q + '": ' + rs.length + ' repositórios');
+    for(const m of rs) $('achados').appendChild(blocoRepo(m.id || m.modelId || '?', m.downloads || 0));
+  }catch(e){
+    log('busca falhou: ' + e.message);
+    recado('av-buscar', 'Busca: ' + e.message, true);
   }
-  $('aviso-lista').textContent='';
-  marcarEscolha(null);
-  usarRemoto(u, decodeURIComponent(u.split('/').pop().split('?')[0]), 0);
-};
-$('bt-caminho').onclick = () => {
-  const c = $('caminho').value.trim();
-  if(!c.startsWith('/')){
-    $('aviso-lista').className='nota ruim';
-    $('aviso-lista').textContent='O caminho precisa começar com /';
-    return;
+  $('bt-buscar').disabled=false; $('bt-buscar').textContent='Procurar';
+}
+$('bt-buscar').onclick = buscar;
+$('busca').addEventListener('keydown', e => { if(e.key === 'Enter') buscar(); });
+
+/* Um resultado da busca abre os próprios arquivos logo abaixo dele. Sem pular
+   de aba: o que se procurava era um arquivo para baixar, não outro formulário. */
+function blocoRepo(id, downloads){
+  const caixa = document.createElement('div');
+  const topo = document.createElement('div');
+  topo.className = 'arq';
+  topo.innerHTML = '<span class="n"></span><span class="s"></span>';
+  topo.querySelector('.n').textContent = id;
+  topo.querySelector('.s').textContent = downloads.toLocaleString('pt-BR') + ' ↓';
+  const filhos = document.createElement('div');
+  filhos.className = 'filhos';
+  let aberto = false, carregado = false;
+  topo.onclick = async () => {
+    aberto = !aberto;
+    if(!aberto){ filhos.innerHTML=''; carregado=false; return; }
+    if(carregado) return;
+    filhos.innerHTML = '<p class="nota">abrindo…</p>';
+    try{
+      const arquivos = await arquivosDoRepo(id);
+      filhos.innerHTML = '';
+      for(const a of arquivos) filhos.appendChild(linhaArquivo(id, a));
+      carregado = true;
+      log(id + ': ' + arquivos.length + ' arquivos .gguf');
+    }catch(e){
+      filhos.innerHTML = '';
+      const p = document.createElement('p');
+      p.className='nota ruim'; p.textContent = e.message;
+      filhos.appendChild(p);
+      log('abrir ' + id + ' falhou: ' + e.message);
+    }
+  };
+  caixa.appendChild(topo); caixa.appendChild(filhos);
+  return caixa;
+}
+
+/* ===================== repositório pelo nome ===================== */
+async function listar(){
+  const repo = limparRepo($('repo').value);
+  if(!repo) return;
+  $('lista').innerHTML=''; recado('av-repo','');
+  $('bt-listar').disabled=true; $('bt-listar').textContent='consultando…';
+  try{
+    const arquivos = await arquivosDoRepo(repo);
+    for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
+    log(repo + ': ' + arquivos.length + ' arquivos .gguf');
+  }catch(e){
+    log('falha ao listar: ' + e.message);
+    recado('av-repo', 'Não consegui listar: ' + e.message, true);
   }
-  $('aviso-lista').textContent='';
-  marcarEscolha(null);
-  usarLocal(c, c.split('/').pop(), 0);
+  $('bt-listar').disabled=false; $('bt-listar').textContent='Listar arquivos';
+}
+$('bt-listar').onclick = listar;
+
+/* ===================== colar qualquer coisa ===================== */
+/* Quatro formas chegam ao mesmo lugar, porque o que a pessoa tem na mão varia:
+   às vezes é o link do arquivo, às vezes o endereço da página, às vezes só o
+   nome, às vezes o arquivo já baixado. */
+function interpretar(txt){
+  const t = String(txt||'').trim();
+  if(!t) return { tipo:'vazio' };
+  if(t.startsWith('/')) return { tipo:'caminho', caminho:t };
+  if(/^https?:\/\//i.test(t)){
+    if(/\.gguf(\?|#|$)/i.test(t)) return { tipo:'arquivo', url:t };
+    const m = t.match(/^https?:\/\/(?:www\.)?huggingface\.co\/([^\/\s?#]+\/[^\/\s?#]+)/i);
+    if(m) return { tipo:'repo', repo:m[1] };
+    return { tipo:'?', motivo:'link que não é .gguf nem página de modelo do Hugging Face' };
+  }
+  if(/^[^\/\s]+\/[^\/\s]+$/.test(t)) return { tipo:'repo', repo:t };
+  return { tipo:'?', motivo:'não reconheci; use link, autor/modelo ou /caminho' };
+}
+$('bt-colar').onclick = async () => {
+  const r = interpretar($('colar').value);
+  $('colados').innerHTML=''; recado('av-link','');
+  if(r.tipo === 'vazio') return;
+  if(r.tipo === '?'){ recado('av-link', r.motivo, true); return; }
+  if(r.tipo === 'caminho'){
+    marcar(null); usarLocal(r.caminho, r.caminho.split('/').pop(), 0); return;
+  }
+  if(r.tipo === 'arquivo'){
+    marcar(null);
+    usarRemoto(r.url, decodeURIComponent(r.url.split('/').pop().split(/[?#]/)[0]), 0); return;
+  }
+  recado('av-link', 'abrindo ' + r.repo + '…');
+  try{
+    const arquivos = await arquivosDoRepo(r.repo);
+    recado('av-link','');
+    for(const a of arquivos) $('colados').appendChild(linhaArquivo(r.repo, a));
+    log(r.repo + ': ' + arquivos.length + ' arquivos .gguf');
+  }catch(e){ recado('av-link', e.message, true); }
 };
 
 /* ===================== baixar ===================== */
 let VIGIA = null;
 $('bt-baixar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
-  $('bt-baixar').disabled = true; $('bt-cancelar').disabled = false;
-  $('prog').style.width = '0%';
-  $('tx-prog').textContent = 'iniciando…';
-  const t0 = Date.now();
-  let viuMovimento = false;
+  $('bt-baixar').disabled=true; $('bt-cancelar').disabled=false;
+  $('prog').style.width='0%'; $('tx-prog').textContent='iniciando…';
+  const t0 = Date.now(); let viuMovimento = false;
   log('baixando ' + ESCOLHIDO.file);
-
-  // O progresso não vem no retorno: é preciso perguntar em intervalos. Mostrar
-  // o tempo decorrido importa — sem ele, parado e trabalhando parecem iguais.
   VIGIA = setInterval(async () => {
     const seg = Math.round((Date.now()-t0)/1000);
-    const relogio = seg < 60 ? seg + 's' : Math.floor(seg/60) + 'm' + String(seg%60).padStart(2,'0');
+    const relogio = seg<60 ? seg+'s' : Math.floor(seg/60)+'m'+String(seg%60).padStart(2,'0');
     try{
       const p = await prazo(LLAMA.getDownloadProgress({ url: ESCOLHIDO.url }), 8000, 'progresso');
-      const pc = Math.round((p.progress||0) * 100);
-      const baixou = p.downloadedBytes || 0, total = p.totalBytes || 0;
+      const pc = Math.round((p.progress||0)*100);
+      const baixou = p.downloadedBytes||0, total = p.totalBytes||0;
       if(baixou > 0) viuMovimento = true;
       $('prog').style.width = pc + '%';
       $('tx-prog').textContent = total
         ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio
-        : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio
-                  : 'conectando…  ·  ' + relogio);
+        : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio : 'conectando…  ·  ' + relogio);
       if(p.failed){ clearInterval(VIGIA); log('download falhou: ' + (p.errorMessage||'sem detalhe')); }
     }catch(e){
-      $('tx-prog').textContent = (viuMovimento ? 'baixando' : 'sem resposta do contador') + '  ·  ' + relogio;
+      $('tx-prog').textContent = (viuMovimento?'baixando':'sem resposta do contador') + '  ·  ' + relogio;
     }
   }, 600);
-
   try{
-    const caminho = await LLAMA.downloadModel({ url: ESCOLHIDO.url, filename: ESCOLHIDO.file });
-    CAMINHO = (typeof caminho === 'string') ? caminho : (caminho && (caminho.path || caminho.localPath)) || null;
-    $('prog').style.width = '100%';
+    const c = await LLAMA.downloadModel({ url: ESCOLHIDO.url, filename: ESCOLHIDO.file });
+    CAMINHO = (typeof c === 'string') ? c : (c && (c.path || c.localPath)) || null;
+    $('prog').style.width='100%';
     $('tx-prog').textContent = 'concluído em ' + Math.round((Date.now()-t0)/1000) + 's';
     $('bt-carregar').disabled = !CAMINHO;
     log('baixado em: ' + CAMINHO);
+    if(CAMINHO) irPara('cartao-carregar');
   }catch(e){
     log('erro no download: ' + e.message);
     $('tx-prog').textContent = 'falhou: ' + e.message;
   }
   clearInterval(VIGIA);
-  $('bt-baixar').disabled = false; $('bt-cancelar').disabled = true;
+  $('bt-baixar').disabled=false; $('bt-cancelar').disabled=true;
 };
 $('bt-cancelar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
@@ -606,27 +645,21 @@ $('bt-cancelar').onclick = async () => {
 };
 
 /* ===================== o que já está no aparelho ===================== */
-/* Três fontes, porque cada uma alcança um lugar diferente:
-   o plugin (sua própria pasta), a pasta externa do app (que não pede
-   permissão) e a pasta Download (que pede acesso a todos os arquivos). */
 const PASTAS = [
-  ['EXTERNAL', '', 'pasta do app'],
-  ['EXTERNAL', 'Download', 'pasta do app/Download'],
-  ['DOCUMENTS', '', 'Documentos'],
-  ['EXTERNAL_STORAGE', 'Download', 'Download do aparelho'],
-  ['EXTERNAL_STORAGE', 'Downloads', 'Downloads do aparelho']
+  ['EXTERNAL','','pasta do app'],
+  ['EXTERNAL','Download','pasta do app/Download'],
+  ['DOCUMENTS','','Documentos'],
+  ['EXTERNAL_STORAGE','Download','Download do aparelho'],
+  ['EXTERNAL_STORAGE','Downloads','Downloads do aparelho']
 ];
 async function procurarLocais(silencioso){
   if(!LLAMA) return;
-  $('locais').innerHTML = ''; $('aviso-locais').textContent = ''; $('aviso-locais').className='nota';
-  $('pasta').innerHTML = '';
-  const vistos = new Set();
-  let achou = 0;
-
+  $('locais').innerHTML=''; recado('aviso-locais',''); $('pasta').innerHTML='';
+  const vistos = new Set(); let achou = 0;
   try{
     const r = await prazo(LLAMA.getAvailableModels(), 10000, 'lista do plugin');
     // O plugin devolve {models:[...]}, não um array solto.
-    const ms = (r && (r.models || (Array.isArray(r) ? r : []))) || [];
+    const ms = (r && (r.models || (Array.isArray(r)?r:[]))) || [];
     for(const m of ms){
       if(!m || !m.path || vistos.has(m.path)) continue;
       vistos.add(m.path); achou++;
@@ -635,22 +668,19 @@ async function procurarLocais(silencioso){
   }catch(e){ log('lista do plugin: ' + e.message); }
 
   if(TEM_FS){
-    for(const [dir, sub, rotulo] of PASTAS){
+    for(const [dir,sub,rotulo] of PASTAS){
       try{
-        const r = await prazo(FS.readdir({ path: sub, directory: dir }), 8000, 'ler ' + rotulo);
-        const arquivos = (r && r.files) || [];
-        for(const f of arquivos){
+        const r = await prazo(FS.readdir({ path:sub, directory:dir }), 8000, 'ler ' + rotulo);
+        for(const f of ((r && r.files) || [])){
           const nome = f.name || f;
           if(!/\.gguf$/i.test(nome)) continue;
-          const caminho = (f.uri || '').replace(/^file:\/\//,'') ||
-                          null;
+          const caminho = (f.uri||'').replace(/^file:\/\//,'');
           if(!caminho || vistos.has(caminho)) continue;
           vistos.add(caminho); achou++;
           $('locais').appendChild(linhaLocal(caminho, nome, f.size||0, rotulo));
         }
-      }catch(e){ /* pasta inacessível é normal; não polui o registro */ }
+      }catch(e){ /* pasta inacessível é normal */ }
     }
-    // Mostrar onde largar um arquivo baixado por fora.
     try{
       const u = await prazo(FS.getUri({ path:'', directory:'EXTERNAL' }), 6000, 'caminho da pasta');
       const p = (u && u.uri || '').replace(/^file:\/\//,'');
@@ -661,22 +691,20 @@ async function procurarLocais(silencioso){
       }
     }catch(e){}
   }
-
-  if(achou){ log('encontrados ' + achou + ' modelo(s) no aparelho'); }
+  if(achou) log('encontrados ' + achou + ' modelo(s) no aparelho');
   else{
-    $('aviso-locais').textContent = 'Nenhum .gguf encontrado ainda.' +
-      (TEM_FS ? ' A pasta Download só aparece se você conceder "acesso a todos os arquivos" nas permissões do app.'
-              : '');
+    recado('aviso-locais', 'Nenhum .gguf encontrado ainda.' + (TEM_FS ?
+      ' A pasta Download só aparece se você conceder "acesso a todos os arquivos" nas permissões do app.' : ''));
     if(!silencioso) log('nenhum modelo encontrado no aparelho');
   }
 }
 function linhaLocal(caminho, nome, tam, onde){
   const d = document.createElement('div');
-  d.className = 'arq ' + (tam ? classePorTamanho(tam) : 'cabe');
+  d.className = 'arq ' + (classePorTamanho(tam) || 'cabe');
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = nome;
-  d.querySelector('.s').textContent = (tam ? gb(tam) + ' · ' : '') + onde;
-  d.onclick = () => { marcarEscolha(d); usarLocal(caminho, nome, tam); };
+  d.querySelector('.s').textContent = (tam ? gb(tam)+' · ' : '') + onde;
+  d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); };
   return d;
 }
 $('bt-procurar').onclick = () => procurarLocais(false);
@@ -690,21 +718,16 @@ $('bt-carregar').onclick = async () => {
   try{
     const ctx = await prazo(LLAMA.initContext({
       contextId: ID_CONTEXTO,
-      params: {
-        model: CAMINHO,
-        n_ctx: Number($('ctx').value),
-        n_threads: Number($('thr').value),
+      params: { model:CAMINHO, n_ctx:Number($('ctx').value), n_threads:Number($('thr').value),
         // mmap deixa o sistema paginar os pesos aos poucos, em vez de exigir
         // tudo de uma vez: é o que torna possível num aparelho ocupado.
-        use_mmap: true, use_mlock: false, n_gpu_layers: 0
-      }
+        use_mmap:true, use_mlock:false, n_gpu_layers:0 }
     }), 180000, 'carregar o modelo');
     CTXID = ID_CONTEXTO;
     const seg = ((Date.now()-t0)/1000).toFixed(1);
     const d = (ctx && ctx.model) || {};
     estado('mod','ok','carregado em ' + seg + 's');
-    log('modelo: ' + (d.desc||'?') + ' · ' + gb(d.size||0) + ' · ' +
-        ((d.nParams||0)/1e9).toFixed(2) + 'B parâmetros');
+    log('modelo: ' + (d.desc||'?') + ' · ' + gb(d.size||0) + ' · ' + ((d.nParams||0)/1e9).toFixed(2) + 'B parâmetros');
     $('bt-gerar').disabled = false;
   }catch(e){
     estado('mod','bad','falhou ao carregar');
@@ -731,7 +754,7 @@ $('bt-gerar').onclick = async () => {
     const tm = (r && r.timings) || {};
     const seg = ((Date.now()-t0)/1000).toFixed(1);
     $('metricas').textContent =
-      (tm.predicted_per_second ? tm.predicted_per_second.toFixed(1) + ' tokens/s  ·  ' : '') +
+      (tm.predicted_per_second ? tm.predicted_per_second.toFixed(1)+' tokens/s  ·  ' : '') +
       (r.tokens_predicted||0) + ' tokens  ·  ' + seg + 's';
     log('gerou ' + (r.tokens_predicted||0) + ' tokens em ' + seg + 's');
   }catch(e){
@@ -745,7 +768,7 @@ $('bt-copiar').onclick = async () => {
   const t = $('info').textContent + '\n\n' + LINHAS.join('\n');
   try{ await navigator.clipboard.writeText(t); $('bt-copiar').textContent='copiado'; }
   catch(e){ $('bt-copiar').textContent='não consegui copiar'; }
-  setTimeout(() => $('bt-copiar').textContent='Copiar registro', 1800);
+  setTimeout(()=>$('bt-copiar').textContent='Copiar registro', 1800);
 };
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
