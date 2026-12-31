@@ -29,18 +29,15 @@ jobs:
       # O plugin fixa, no proprio build.gradle:
       #   cmake { version "3.22.1"; ndkVersion "29.0.13113456" }
       # Se qualquer um dos dois faltar, o gradle para na configuracao.
-      # Instalar explicitamente evita depender do que vem na imagem.
       - name: Instalar NDK e CMake exigidos pelo plugin
         run: |
           set -e
           SDK="$ANDROID_SDK_ROOT"
           [ -n "$SDK" ] || SDK="$ANDROID_HOME"
-          echo "SDK em: $SDK"
           yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
           "$SDK/cmdline-tools/latest/bin/sdkmanager" \
             "ndk;29.0.13113456" "cmake;3.22.1" "platforms;android-36" "build-tools;36.0.0"
           echo "ANDROID_NDK_HOME=$SDK/ndk/29.0.13113456" >> $GITHUB_ENV
-          ls -d "$SDK/ndk/"* "$SDK/cmake/"* || true
 
       - name: Instalar dependencias
         run: npm install --no-audit --no-fund
@@ -52,21 +49,31 @@ jobs:
           npx cap add android
           npx cap sync android
 
-      # Sem INTERNET o app nao baixa modelo nenhum. O Capacitor costuma
-      # incluir, mas "costuma" nao basta: se faltar, o build para aqui, com
-      # a causa na tela, em vez de gerar um APK que falha no aparelho.
-      - name: Conferir a permissao de internet
+      - name: Conferir permissoes no manifesto
         run: |
+          set -e
           M=android/app/src/main/AndroidManifest.xml
+          # Sem INTERNET o app nao baixa modelo nenhum. O Capacitor costuma
+          # incluir, mas "costuma" nao basta: melhor parar aqui, com a causa
+          # na tela, do que gerar um APK que so falha no aparelho.
           grep -q 'android.permission.INTERNET' "$M" || {
             echo "ERRO: falta a permissao INTERNET no AndroidManifest"; exit 1; }
-          echo "permissao de internet: ok"
+          # Sem acesso a arquivos o app nao enxerga a pasta Download, entao um
+          # .gguf baixado pelo navegador ficaria invisivel. So passa a valer
+          # quando o usuario concede "acesso a todos os arquivos" nos ajustes.
+          if ! grep -q 'MANAGE_EXTERNAL_STORAGE' "$M"; then
+            sed -i 's#<uses-permission android:name="android.permission.INTERNET" />#<uses-permission android:name="android.permission.INTERNET" />\n    <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />#' "$M"
+          fi
+          grep -q 'MANAGE_EXTERNAL_STORAGE' "$M" || {
+            echo "ERRO: nao consegui adicionar a permissao de arquivos"; exit 1; }
+          echo "permissoes no manifesto:"
+          grep -o 'android.permission.[A-Z_]*' "$M" | sort -u
 
       - name: Mostrar a configuracao que sera compilada
         run: |
           echo "--- variables.gradle ---"; cat android/variables.gradle || true
-          echo "--- ndk/cmake vistos pelo plugin ---"
-          grep -nE "ndkVersion|version \"3" node_modules/llama-cpp-capacitor/android/build.gradle || true
+          echo "--- plugins sincronizados ---"
+          ls node_modules/@capacitor node_modules | grep -iE "llama|filesystem" || true
 
       - name: Compilar o APK
         run: |
@@ -78,11 +85,9 @@ jobs:
         id: apk
         run: |
           set -e
-          ORIG=android/app/build/outputs/apk/debug/app-debug.apk
-          NOME="IA-Offline-v${{ github.run_number }}.apk"
-          cp "$ORIG" "$NOME"
-          echo "nome=$NOME" >> $GITHUB_OUTPUT
-          ls -lh "$NOME"
+          cp android/app/build/outputs/apk/debug/app-debug.apk "IA-Offline-v${{ github.run_number }}.apk"
+          echo "nome=IA-Offline-v${{ github.run_number }}.apk" >> $GITHUB_OUTPUT
+          ls -lh "IA-Offline-v${{ github.run_number }}.apk"
 
       - uses: actions/upload-artifact@v4
         with:
@@ -96,5 +101,5 @@ jobs:
           gh release create "v${{ github.run_number }}" \
             "${{ steps.apk.outputs.nome }}" \
             --title "IA Offline v${{ github.run_number }}" \
-            --notes "Teste de viabilidade: llama.cpp rodando no aparelho. Só arm64-v8a." \
+            --notes "Busca no Hugging Face, link ou caminho manual, e varredura dos modelos ja no aparelho." \
             || gh release upload "v${{ github.run_number }}" "${{ steps.apk.outputs.nome }}" --clobber

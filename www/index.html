@@ -5,10 +5,6 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>IA Offline</title>
 <style>
-/* ---------------------------------------------------------------------------
-   Temas: tudo que muda de cor vive aqui. Trocar data-tema no <html> repinta
-   o app inteiro, sem recarregar nada.
-   --------------------------------------------------------------------------- */
 [data-tema="noite"]{
   --fundo:#0d1220; --carta:#161d2e; --borda:#273349;
   --letra:#e6ebf5; --fraco:#8c9ab4; --realce:#4ade9f; --sobre-realce:#06251a;
@@ -34,84 +30,66 @@
   --letra:#17202e; --fraco:#5f6b7f; --realce:#3f51d9; --sobre-realce:#ffffff;
   --aviso:#8a5a00; --erro:#b3261e; --barra:#e4e9f2;
 }
-
 [data-corpo="pequena"]{ --base:14px; }
 [data-corpo="media"]  { --base:16px; }
 [data-corpo="grande"] { --base:18px; }
-
 [data-familia="sistema"]{ --texto:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
 [data-familia="mono"]   { --texto:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
 [data-familia="serif"]  { --texto:Georgia,"Noto Serif",Cambria,serif; }
 
 *{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
 html,body{ margin:0; background:var(--fundo); }
-body{
-  font-family:var(--texto); font-size:var(--base); line-height:1.5;
-  color:var(--letra);
-  padding-bottom:max(env(safe-area-inset-bottom), 24px);
-}
-.mono{ font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
+body{ font-family:var(--texto); font-size:var(--base); line-height:1.5; color:var(--letra);
+  padding-bottom:max(env(safe-area-inset-bottom), 24px); }
 
-/* barra do topo, fixa, com o menu ao alcance do polegar direito */
-.barra{
-  position:sticky; top:0; z-index:40;
-  display:flex; align-items:center; gap:12px;
+.barra{ position:sticky; top:0; z-index:40; display:flex; align-items:center; gap:12px;
   padding:max(env(safe-area-inset-top), 26px) 16px 10px;
-  background:var(--barra); border-bottom:1px solid var(--borda);
-}
+  background:var(--barra); border-bottom:1px solid var(--borda); }
 .marca{ flex:1; min-width:0; }
 .marca b{ display:block; font-size:1.05rem; font-weight:650; letter-spacing:-.01em; }
 .marca span{ display:block; font-size:.76rem; color:var(--fraco);
   font-family:ui-monospace,monospace; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.icone{
-  flex:none; width:44px; height:44px; border-radius:12px;
-  background:transparent; border:1px solid var(--borda); color:var(--letra);
-  font-size:20px; line-height:1; cursor:pointer;
-}
+.icone{ flex:none; width:44px; height:44px; border-radius:12px; background:transparent;
+  border:1px solid var(--borda); color:var(--letra); font-size:20px; line-height:1; cursor:pointer; }
 .icone:active{ background:var(--carta); }
 
 main{ padding:16px; display:grid; gap:14px; max-width:720px; margin:0 auto; }
-
 .carta{ background:var(--carta); border:1px solid var(--borda); border-radius:16px; padding:16px; }
 .titulo{ font-size:.72rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:0 0 12px; }
 label{ display:block; font-size:.86rem; color:var(--fraco); margin:12px 0 6px; }
-label:first-of-type{ margin-top:0; }
 
 input,select,textarea,button{ font:inherit; }
-input[type=text],select,textarea{
-  width:100%; padding:12px 14px; border-radius:12px;
-  background:var(--fundo); color:var(--letra); border:1px solid var(--borda);
-}
-input[type=text]{ font-family:ui-monospace,monospace; font-size:.92rem; }
+input[type=text],input[type=search],select,textarea{ width:100%; padding:12px 14px; border-radius:12px;
+  background:var(--fundo); color:var(--letra); border:1px solid var(--borda); }
+input[type=text],input[type=search]{ font-family:ui-monospace,monospace; font-size:.9rem; }
 textarea{ resize:vertical; min-height:84px; }
 
-button.acao{
-  width:100%; padding:14px; border-radius:12px; border:none; cursor:pointer;
-  background:var(--realce); color:var(--sobre-realce); font-weight:650;
-}
+button.acao{ width:100%; padding:14px; border-radius:12px; border:none; cursor:pointer;
+  background:var(--realce); color:var(--sobre-realce); font-weight:650; }
 button.acao:disabled{ opacity:.4; }
-button.suave{
-  width:100%; padding:13px; border-radius:12px; cursor:pointer;
-  background:transparent; color:var(--letra); border:1px solid var(--borda);
-}
+button.suave{ width:100%; padding:13px; border-radius:12px; cursor:pointer;
+  background:transparent; color:var(--letra); border:1px solid var(--borda); }
 button.suave:disabled{ opacity:.4; }
 .dupla{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .espaco{ margin-top:10px; }
 
-/* estado */
 .linha{ display:flex; align-items:center; gap:10px; margin-bottom:8px; font-size:.95rem; }
 .pt{ width:10px; height:10px; border-radius:50%; background:var(--fraco); flex:none; }
 .pt.ok{ background:var(--realce); } .pt.bad{ background:var(--erro); } .pt.warn{ background:var(--aviso); }
 pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
-  border:1px solid var(--borda); font-size:.78rem; white-space:pre-wrap;
-  word-break:break-word; color:var(--fraco); font-family:ui-monospace,monospace; }
+  border:1px solid var(--borda); font-size:.78rem; white-space:pre-wrap; word-break:break-word;
+  color:var(--fraco); font-family:ui-monospace,monospace; }
 
-/* lista de arquivos */
+/* abas: três maneiras de chegar a um modelo */
+.abas{ display:flex; gap:8px; margin-bottom:14px; }
+.abas button{ flex:1; padding:10px 6px; border-radius:11px; cursor:pointer; font-size:.84rem;
+  background:transparent; color:var(--fraco); border:1px solid var(--borda); }
+.abas button[aria-pressed="true"]{ color:var(--realce); border-color:var(--realce); }
+.painel[hidden]{ display:none; }
+
 .arq{ display:flex; justify-content:space-between; align-items:center; gap:10px;
-  padding:12px 14px; border-radius:12px; border:1px solid var(--borda);
-  margin-top:8px; cursor:pointer; }
-.arq:active{ border-color:var(--realce); }
+  padding:12px 14px; border-radius:12px; border:1px solid var(--borda); margin-top:8px; cursor:pointer; }
 .arq .n{ font-family:ui-monospace,monospace; font-size:.8rem; word-break:break-all; }
 .arq .s{ font-size:.74rem; color:var(--fraco); white-space:nowrap; flex:none; }
 .arq.cabe .s{ color:var(--realce); }
@@ -119,53 +97,44 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 .arq.nao .s{ color:var(--erro); }
 .arq.escolhido{ border-color:var(--realce); background:color-mix(in srgb, var(--realce) 8%, transparent); }
 
-/* sugestões */
 .chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
 .chip{ padding:9px 13px; border-radius:999px; border:1px solid var(--borda);
   background:transparent; color:var(--letra); font-size:.82rem; cursor:pointer; }
-.chip:active,.chip[aria-pressed="true"]{ border-color:var(--realce); color:var(--realce); }
+.chip[aria-pressed="true"]{ border-color:var(--realce); color:var(--realce); }
 
-/* progresso */
 .trilho{ height:8px; border-radius:999px; background:var(--fundo);
   border:1px solid var(--borda); overflow:hidden; margin:12px 0 8px; }
-.trilho i{ display:block; height:100%; width:0; background:var(--realce); transition:width .25s; }
+.trilho i{ display:block; height:100%; width:0; background:var(--realce); transition:width .3s; }
 
 .nota{ font-size:.82rem; color:var(--fraco); margin-top:10px; }
 .nota.ruim{ color:var(--erro); }
+.nota.bom{ color:var(--realce); }
+code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.74rem; word-break:break-all;
+  background:var(--fundo); border:1px solid var(--borda); border-radius:10px; padding:10px; margin-top:8px; }
 
-/* menu em folha, subindo de baixo: alcance do polegar */
 .veu{ position:fixed; inset:0; background:rgba(0,0,0,.55); opacity:0;
   pointer-events:none; transition:opacity .2s; z-index:50; }
 .veu.aberto{ opacity:1; pointer-events:auto; }
-.folha{
-  position:fixed; left:0; right:0; bottom:0; z-index:60;
-  background:var(--carta); border-top:1px solid var(--borda);
-  border-radius:20px 20px 0 0;
+.folha{ position:fixed; left:0; right:0; bottom:0; z-index:60; background:var(--carta);
+  border-top:1px solid var(--borda); border-radius:20px 20px 0 0;
   padding:8px 16px max(env(safe-area-inset-bottom), 22px);
   transform:translateY(102%); transition:transform .26s cubic-bezier(.2,.8,.2,1);
-  max-height:86vh; overflow-y:auto;
-}
+  max-height:86vh; overflow-y:auto; }
 .folha.aberto{ transform:translateY(0); }
-.puxador{ width:40px; height:4px; border-radius:999px; background:var(--borda);
-  margin:8px auto 16px; }
+.puxador{ width:40px; height:4px; border-radius:999px; background:var(--borda); margin:8px auto 16px; }
 .folha h3{ font-size:.72rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:20px 0 10px; }
 .folha h3:first-of-type{ margin-top:4px; }
 .cores{ display:flex; gap:10px; flex-wrap:wrap; }
-.cor{ width:52px; height:52px; border-radius:14px; cursor:pointer;
-  border:2px solid var(--borda); position:relative; }
+.cor{ width:52px; height:52px; border-radius:14px; cursor:pointer; border:2px solid var(--borda); position:relative; }
 .cor[aria-pressed="true"]{ border-color:var(--letra); }
-.cor i{ position:absolute; right:6px; bottom:6px; width:12px; height:12px;
-  border-radius:50%; display:block; }
+.cor i{ position:absolute; right:6px; bottom:6px; width:12px; height:12px; border-radius:50%; display:block; }
 </style>
 </head>
 <body>
 
 <header class="barra">
-  <div class="marca">
-    <b>IA Offline</b>
-    <span>llama.cpp no aparelho</span>
-  </div>
+  <div class="marca"><b>IA Offline</b><span>llama.cpp no aparelho</span></div>
   <button class="icone" id="bt-menu" aria-label="Abrir menu">⋮</button>
 </header>
 
@@ -179,11 +148,37 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
   </section>
 
   <section class="carta">
-    <p class="titulo">1 · ESCOLHER O MODELO</p>
-    <label for="repo">Repositório no Hugging Face</label>
-    <input type="text" id="repo" value="bartowski/Llama-3.2-1B-Instruct-GGUF" spellcheck="false" autocapitalize="off">
-    <div class="chips" id="sugestoes"></div>
-    <button class="suave espaco" id="bt-listar">Listar arquivos do repositório</button>
+    <p class="titulo">1 · ENCONTRAR O MODELO</p>
+    <div class="abas">
+      <button id="ab-buscar" aria-pressed="true">Buscar</button>
+      <button id="ab-repo"   aria-pressed="false">Repositório</button>
+      <button id="ab-link"   aria-pressed="false">Link ou caminho</button>
+    </div>
+
+    <div class="painel" id="pn-buscar">
+      <label for="busca">Procurar no Hugging Face</label>
+      <input type="search" id="busca" placeholder="llama, qwen, portugues…" enterkeyhint="search"
+             spellcheck="false" autocapitalize="off">
+      <button class="suave espaco" id="bt-buscar">Procurar</button>
+      <div id="achados"></div>
+    </div>
+
+    <div class="painel" id="pn-repo" hidden>
+      <label for="repo">Repositório</label>
+      <input type="text" id="repo" value="bartowski/Llama-3.2-1B-Instruct-GGUF" spellcheck="false" autocapitalize="off">
+      <div class="chips" id="sugestoes"></div>
+      <button class="suave espaco" id="bt-listar">Listar arquivos</button>
+    </div>
+
+    <div class="painel" id="pn-link" hidden>
+      <label for="url">Link direto de um arquivo .gguf</label>
+      <input type="text" id="url" placeholder="https://…/modelo.gguf" spellcheck="false" autocapitalize="off">
+      <button class="suave espaco" id="bt-url">Usar este link</button>
+      <label for="caminho">Ou o caminho de um arquivo já no aparelho</label>
+      <input type="text" id="caminho" placeholder="/storage/emulated/0/Download/modelo.gguf" spellcheck="false" autocapitalize="off">
+      <button class="suave espaco" id="bt-caminho">Usar este arquivo</button>
+    </div>
+
     <div id="lista"></div>
     <p class="nota" id="aviso-lista"></p>
   </section>
@@ -197,16 +192,22 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <button class="acao" id="bt-baixar" disabled>Baixar</button>
       <button class="suave" id="bt-cancelar" disabled>Cancelar</button>
     </div>
-    <button class="suave espaco" id="bt-locais">Ver modelos já no aparelho</button>
   </section>
 
   <section class="carta">
-    <p class="titulo">3 · CARREGAR</p>
+    <p class="titulo">3 · JÁ NO APARELHO</p>
+    <p class="nota">Modelos que o app encontra sem precisar baixar de novo.</p>
+    <button class="suave espaco" id="bt-procurar">Procurar modelos no aparelho</button>
+    <div id="locais"></div>
+    <p class="nota" id="aviso-locais"></p>
+    <div id="pasta"></div>
+  </section>
+
+  <section class="carta">
+    <p class="titulo">4 · CARREGAR</p>
     <label for="ctx">Contexto (n_ctx)</label>
     <select id="ctx">
-      <option value="1024">1024</option>
-      <option value="2048" selected>2048</option>
-      <option value="4096">4096</option>
+      <option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option>
     </select>
     <label for="thr">Threads</label>
     <select id="thr"></select>
@@ -214,7 +215,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
   </section>
 
   <section class="carta">
-    <p class="titulo">4 · TESTAR</p>
+    <p class="titulo">5 · TESTAR</p>
     <label for="prompt">Pergunta</label>
     <textarea id="prompt">Responda em uma frase: por que o céu é azul?</textarea>
     <button class="acao espaco" id="bt-gerar" disabled>Gerar resposta</button>
@@ -233,18 +234,10 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 <div class="veu" id="veu"></div>
 <section class="folha" id="menu" role="dialog" aria-label="Ajustes">
   <div class="puxador"></div>
-
-  <h3>CORES</h3>
-  <div class="cores" id="temas"></div>
-
-  <h3>TAMANHO DO TEXTO</h3>
-  <div class="chips" id="corpos"></div>
-
-  <h3>LETRA</h3>
-  <div class="chips" id="familias"></div>
-
-  <h3>SOBRE</h3>
-  <p class="nota" id="sobre">—</p>
+  <h3>CORES</h3><div class="cores" id="temas"></div>
+  <h3>TAMANHO DO TEXTO</h3><div class="chips" id="corpos"></div>
+  <h3>LETRA</h3><div class="chips" id="familias"></div>
+  <h3>SOBRE</h3><p class="nota" id="sobre">—</p>
   <button class="suave espaco" id="bt-fechar">Fechar</button>
 </section>
 
@@ -252,17 +245,15 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 /* ===========================================================================
    IA Offline — llama.cpp rodando dentro do aparelho.
 
-   Uma coisa descoberta na primeira versao e que decide o desenho deste
-   arquivo: o Capacitor 8 NAO remenda mais window.fetch. A pagina roda na
-   origem http://localhost, entao todo fetch para fora morre em CORS, que e
-   exatamente o "Failed to fetch" que apareceu. A saida e pedir ao proprio
-   Capacitor que faca a requisicao do lado nativo, onde CORS nao existe.
+   Regra que vale para todo este arquivo: nenhuma chamada pode ficar pendurada.
+   Um "consultando…" eterno esconde a causa; um erro com prazo a revela. Toda
+   ida à rede ou ao plugin passa por prazo() e escreve no registro o que houve.
    =========================================================================== */
 const $ = id => document.getElementById(id);
 const LINHAS = [];
 function log(t){
   LINHAS.push(new Date().toTimeString().slice(0,8) + '  ' + t);
-  if(LINHAS.length > 300) LINHAS.shift();
+  if(LINHAS.length > 400) LINHAS.shift();
   $('log').textContent = LINHAS.join('\n');
   $('log').scrollTop = $('log').scrollHeight;
 }
@@ -271,7 +262,17 @@ const gb = b => (b/1073741824).toFixed(2) + ' GB';
 const guardar = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
 const ler = (k,p) => { try{ return localStorage.getItem(k) || p; }catch(e){ return p; } };
 
-let LLAMA = null, HTTP = null, ESCOLHIDO = null, CAMINHO = null, CTXID = null;
+/* Nada espera para sempre. */
+function prazo(promessa, ms, nome){
+  let t;
+  const corte = new Promise((_, rej) => {
+    t = setTimeout(() => rej(new Error(nome + ' não respondeu em ' + Math.round(ms/1000) + 's')), ms);
+  });
+  return Promise.race([ Promise.resolve(promessa), corte ]).finally(() => clearTimeout(t));
+}
+
+let LLAMA = null, HTTP = null, FS = null, TEM_HTTP = false, TEM_FS = false;
+let ESCOLHIDO = null, CAMINHO = null, CTXID = null;
 const ID_CONTEXTO = 1;
 
 function estado(qual, classe, txt){
@@ -281,107 +282,123 @@ function estado(qual, classe, txt){
 
 /* ===================== aparência ===================== */
 const TEMAS = [
-  { id:'noite',     nome:'Noite',     fundo:'#0d1220', realce:'#4ade9f' },
-  { id:'carvao',    nome:'Carvão',    fundo:'#0f0f10', realce:'#f0a500' },
+  { id:'noite', nome:'Noite', fundo:'#0d1220', realce:'#4ade9f' },
+  { id:'carvao', nome:'Carvão', fundo:'#0f0f10', realce:'#f0a500' },
   { id:'terracota', nome:'Terracota', fundo:'#1a1513', realce:'#d97359' },
-  { id:'papel',     nome:'Papel',     fundo:'#f6f3ec', realce:'#1f6f54' },
-  { id:'nevoa',     nome:'Névoa',     fundo:'#eef1f6', realce:'#3f51d9' }
+  { id:'papel', nome:'Papel', fundo:'#f6f3ec', realce:'#1f6f54' },
+  { id:'nevoa', nome:'Névoa', fundo:'#eef1f6', realce:'#3f51d9' }
 ];
-const CORPOS   = [['pequena','Pequeno'],['media','Médio'],['grande','Grande']];
+const CORPOS = [['pequena','Pequeno'],['media','Médio'],['grande','Grande']];
 const FAMILIAS = [['sistema','Sistema'],['mono','Monoespaçada'],['serif','Serifada']];
 
 function pintarOpcoes(){
   const alvo = document.documentElement;
-
   const cx = $('temas'); cx.innerHTML = '';
   for(const t of TEMAS){
     const b = document.createElement('button');
-    b.className = 'cor'; b.type = 'button'; b.title = t.nome;
-    b.setAttribute('aria-label', t.nome);
-    b.style.background = t.fundo;
-    b.innerHTML = '<i></i>';
-    b.querySelector('i').style.background = t.realce;
-    b.onclick = () => { alvo.dataset.tema = t.id; guardar('tema', t.id); pintarOpcoes(); };
+    b.className='cor'; b.type='button'; b.title=t.nome; b.setAttribute('aria-label',t.nome);
+    b.style.background=t.fundo; b.innerHTML='<i></i>';
+    b.querySelector('i').style.background=t.realce;
     b.setAttribute('aria-pressed', String(alvo.dataset.tema === t.id));
+    b.onclick = () => { alvo.dataset.tema=t.id; guardar('tema',t.id); pintarOpcoes(); };
     cx.appendChild(b);
   }
-
   const faz = (caixa, pares, chave, prop) => {
     const c = $(caixa); c.innerHTML = '';
-    for(const [id, nome] of pares){
+    for(const [id,nome] of pares){
       const b = document.createElement('button');
-      b.className = 'chip'; b.type = 'button'; b.textContent = nome;
+      b.className='chip'; b.type='button'; b.textContent=nome;
       b.setAttribute('aria-pressed', String(alvo.dataset[prop] === id));
-      b.onclick = () => { alvo.dataset[prop] = id; guardar(chave, id); pintarOpcoes(); };
+      b.onclick = () => { alvo.dataset[prop]=id; guardar(chave,id); pintarOpcoes(); };
       c.appendChild(b);
     }
   };
-  faz('corpos',   CORPOS,   'corpo',   'corpo');
+  faz('corpos', CORPOS, 'corpo', 'corpo');
   faz('familias', FAMILIAS, 'familia', 'familia');
 }
-
-function abrirMenu(abrir){
-  $('menu').classList.toggle('aberto', abrir);
-  $('veu').classList.toggle('aberto', abrir);
-}
-$('bt-menu').onclick   = () => abrirMenu(true);
+function abrirMenu(a){ $('menu').classList.toggle('aberto',a); $('veu').classList.toggle('aberto',a); }
+$('bt-menu').onclick = () => abrirMenu(true);
 $('bt-fechar').onclick = () => abrirMenu(false);
-$('veu').onclick       = () => abrirMenu(false);
+$('veu').onclick = () => abrirMenu(false);
 
-/* ===================== sugestões de modelo ===================== */
-/* Pares repositório + por que ele está aqui. Todos são Q4 de 1B a 3B, que é
-   o que cabe com folga em 8 GB compartilhados com o Android. */
+/* ===================== abas ===================== */
+const ABAS = [['ab-buscar','pn-buscar'],['ab-repo','pn-repo'],['ab-link','pn-link']];
+for(const [bt, pn] of ABAS){
+  $(bt).onclick = () => {
+    for(const [b,p] of ABAS){
+      const ativo = b === bt;
+      $(b).setAttribute('aria-pressed', String(ativo));
+      $(p).hidden = !ativo;
+    }
+    guardar('aba', bt);
+  };
+}
+
+/* ===================== sugestões ===================== */
 const SUGESTOES = [
-  ['bartowski/Llama-3.2-1B-Instruct-GGUF',  'Llama 1B'],
-  ['bartowski/Llama-3.2-3B-Instruct-GGUF',  'Llama 3B'],
-  ['bartowski/Qwen2.5-1.5B-Instruct-GGUF',  'Qwen 1.5B'],
-  ['bartowski/Qwen2.5-3B-Instruct-GGUF',    'Qwen 3B'],
-  ['bartowski/gemma-2-2b-it-GGUF',          'Gemma 2B'],
-  ['bartowski/Phi-3.5-mini-instruct-GGUF',  'Phi 3.5 mini']
+  ['bartowski/Llama-3.2-1B-Instruct-GGUF','Llama 1B'],
+  ['bartowski/Llama-3.2-3B-Instruct-GGUF','Llama 3B'],
+  ['bartowski/Qwen2.5-1.5B-Instruct-GGUF','Qwen 1.5B'],
+  ['bartowski/Qwen2.5-3B-Instruct-GGUF','Qwen 3B'],
+  ['bartowski/gemma-2-2b-it-GGUF','Gemma 2B'],
+  ['bartowski/Phi-3.5-mini-instruct-GGUF','Phi 3.5 mini']
 ];
 function pintarSugestoes(){
   const c = $('sugestoes'); c.innerHTML = '';
-  for(const [repo, nome] of SUGESTOES){
+  for(const [repo,nome] of SUGESTOES){
     const b = document.createElement('button');
-    b.className = 'chip'; b.type = 'button'; b.textContent = nome;
+    b.className='chip'; b.type='button'; b.textContent=nome;
     b.onclick = () => { $('repo').value = repo; listar(); };
     c.appendChild(b);
   }
 }
 
-/* ===================== rede, pelo lado nativo ===================== */
-/* Devolve o JSON. Tenta o HTTP nativo primeiro; so cai no fetch da pagina
-   se o nativo nao existir, e diz no registro qual caminho usou — e isso
-   que permite diagnosticar sem adivinhar. */
+/* ===================== rede ===================== */
+/* Duas rotas, nessa ordem, cada uma com prazo. A nativa não passa por CORS;
+   a da página passa, e só serve de reserva. O registro diz qual funcionou. */
 async function pegarJson(url){
-  if(HTTP){
-    const r = await HTTP.get({ url, headers:{ 'Accept':'application/json' } });
+  const rotas = [];
+  if(TEM_HTTP) rotas.push(['nativa', async () => {
+    const r = await prazo(HTTP.get({ url, headers:{ 'Accept':'application/json' } }), 25000, 'rede nativa');
     if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
     return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+  }]);
+  rotas.push(['da página', async () => {
+    const r = await prazo(fetch(url, { headers:{ 'Accept':'application/json' } }), 25000, 'fetch');
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  }]);
+  let ultimo;
+  for(const [nome, ir] of rotas){
+    try{ const d = await ir(); log('rede ' + nome + ': ok'); return d; }
+    catch(e){ ultimo = e; log('rede ' + nome + ' falhou: ' + e.message); }
   }
-  const r = await fetch(url);
-  if(!r.ok) throw new Error('HTTP ' + r.status);
-  return await r.json();
+  throw ultimo || new Error('sem rota de rede');
 }
 
 /* ===================== partida ===================== */
 function iniciar(){
   const alvo = document.documentElement;
-  alvo.dataset.tema    = ler('tema','noite');
-  alvo.dataset.corpo   = ler('corpo','media');
+  alvo.dataset.tema = ler('tema','noite');
+  alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
-  pintarOpcoes();
-  pintarSugestoes();
+  pintarOpcoes(); pintarSugestoes();
+  const abaGuardada = ler('aba','ab-buscar');
+  if(ABAS.some(([b]) => b === abaGuardada)) $(abaGuardada).click();
 
   const cap = window.Capacitor;
   const nativo = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const existe = n => !!(cap && cap.isPluginAvailable && cap.isPluginAvailable(n));
   LLAMA = cap && cap.Plugins ? cap.Plugins.LlamaCpp : null;
-  HTTP  = cap && cap.Plugins && nativo ? cap.Plugins.CapacitorHttp : null;
+  HTTP  = cap && cap.Plugins ? cap.Plugins.CapacitorHttp : null;
+  FS    = cap && cap.Plugins ? cap.Plugins.Filesystem : null;
+  // Capacitor.Plugins devolve um proxy que responde a qualquer nome, então
+  // "existe o objeto" não prova nada. isPluginAvailable olha o registro real.
+  TEM_HTTP = nativo && existe('CapacitorHttp');
+  TEM_FS   = nativo && existe('Filesystem');
 
   const nucleos = navigator.hardwareConcurrency || 4;
   const sel = $('thr');
-  // Usar todos os núcleos costuma piorar: o Android passa a disputar CPU
-  // com o próprio app. Deixar dois de folga rende mais.
   const bom = Math.max(1, nucleos - 2);
   for(let n = 1; n <= nucleos; n++){
     const o = document.createElement('option');
@@ -396,145 +413,282 @@ function iniciar(){
   $('info').textContent =
     'plataforma : ' + (nativo ? cap.getPlatform() : 'navegador (sem plugin nativo)') + '\n' +
     'núcleos    : ' + nucleos + '\n' +
-    'rede       : ' + (HTTP ? 'nativa (sem CORS)' : 'pela página (sujeita a CORS)') + '\n' +
-    'aparelho   : ' + (navigator.userAgent.match(/Android [\d.]+; ([^)]+)\)/) || [,'—'])[1];
+    'rede nativa: ' + (TEM_HTTP ? 'sim' : 'não — usando a da página') + '\n' +
+    'arquivos   : ' + (TEM_FS ? 'sim' : 'não') + '\n' +
+    'llama.cpp  : ' + (existe('LlamaCpp') ? 'registrado' : 'ausente');
 
-  $('sobre').textContent =
-    'Teste de viabilidade do llama.cpp dentro de um app Capacitor. ' +
+  $('sobre').textContent = 'Teste de viabilidade do llama.cpp dentro de um app Capacitor. ' +
     'Só arm64-v8a, CPU, sem internet depois do modelo baixado.';
 
-  if(!LLAMA){
+  if(!LLAMA || !existe('LlamaCpp')){
     estado('plug','bad', nativo ? 'plugin NÃO encontrado' : 'abra pelo APK, não pelo navegador');
     log('LlamaCpp ausente' + (nativo ? '' : ' — esperado fora do APK'));
   }else{
     estado('plug','ok','plugin LlamaCpp disponível');
-    log('plugin pronto · rede ' + (HTTP ? 'nativa' : 'pela página'));
+    log('plugin pronto · rede nativa ' + (TEM_HTTP?'sim':'não') + ' · arquivos ' + (TEM_FS?'sim':'não'));
     LLAMA.addListener('@LlamaCpp_onToken', ev => {
       const t = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
       if(!t) return;
       if($('saida').textContent === '—') $('saida').textContent = '';
       $('saida').textContent += t;
     }).catch(e => log('streaming indisponível: ' + e.message));
-    listarLocais(true);
+    procurarLocais(true);
   }
 }
 
-/* ===================== 1 · listar ===================== */
+/* ===================== buscar no Hugging Face ===================== */
+async function buscar(){
+  const q = $('busca').value.trim();
+  if(!q) return;
+  $('achados').innerHTML = ''; $('aviso-lista').textContent = '';
+  $('bt-buscar').disabled = true; $('bt-buscar').textContent = 'procurando…';
+  try{
+    const u = 'https://huggingface.co/api/models?search=' + encodeURIComponent(q) +
+              '&filter=gguf&sort=downloads&direction=-1&limit=24';
+    const rs = await pegarJson(u);
+    const lista = Array.isArray(rs) ? rs : [];
+    if(!lista.length) throw new Error('nada encontrado para "' + q + '"');
+    log('busca "' + q + '": ' + lista.length + ' repositórios');
+    for(const m of lista){
+      const d = document.createElement('div');
+      d.className = 'arq';
+      d.innerHTML = '<span class="n"></span><span class="s"></span>';
+      d.querySelector('.n').textContent = m.id || m.modelId || '?';
+      d.querySelector('.s').textContent = (m.downloads||0).toLocaleString('pt-BR') + ' ↓';
+      d.onclick = () => { $('repo').value = m.id || m.modelId; $('ab-repo').click(); listar(); };
+      $('achados').appendChild(d);
+    }
+  }catch(e){
+    log('busca falhou: ' + e.message);
+    $('aviso-lista').className = 'nota ruim';
+    $('aviso-lista').textContent = 'Busca: ' + e.message;
+  }
+  $('bt-buscar').disabled = false; $('bt-buscar').textContent = 'Procurar';
+}
+$('bt-buscar').onclick = buscar;
+$('busca').addEventListener('keydown', e => { if(e.key === 'Enter') buscar(); });
+
+/* ===================== listar um repositório ===================== */
 async function listar(){
   const repo = $('repo').value.trim();
   if(!repo) return;
-  $('lista').innerHTML = ''; $('aviso-lista').textContent = ''; $('aviso-lista').className = 'nota';
+  $('lista').innerHTML=''; $('aviso-lista').textContent=''; $('aviso-lista').className='nota';
   $('bt-listar').disabled = true; $('bt-listar').textContent = 'consultando…';
   try{
-    // Perguntar ao Hugging Face quais arquivos existem, em vez de chutar nome.
     const itens = await pegarJson('https://huggingface.co/api/models/' +
                                   encodeURIComponent(repo) + '/tree/main');
     const ggufs = (Array.isArray(itens) ? itens : [])
-      .filter(i => /\.gguf$/i.test(i.path || ''))
-      .sort((a,b) => (a.size||0) - (b.size||0));
+      .filter(i => /\.gguf$/i.test(i.path||'')).sort((a,b)=>(a.size||0)-(b.size||0));
     if(!ggufs.length) throw new Error('nenhum .gguf neste repositório');
     log(repo + ': ' + ggufs.length + ' arquivos .gguf');
-    for(const g of ggufs) $('lista').appendChild(linhaArquivo(repo, g));
+    for(const g of ggufs) $('lista').appendChild(linhaRemota(repo, g));
   }catch(e){
     log('falha ao listar: ' + e.message);
-    $('aviso-lista').className = 'nota ruim';
-    $('aviso-lista').textContent = 'Não consegui listar: ' + e.message +
-      (HTTP ? '. Confira o nome do repositório e a internet.'
-            : '. A rede nativa não está ativa — abra pelo APK.');
+    $('aviso-lista').className='nota ruim';
+    $('aviso-lista').textContent = 'Não consegui listar: ' + e.message;
   }
-  $('bt-listar').disabled = false; $('bt-listar').textContent = 'Listar arquivos do repositório';
+  $('bt-listar').disabled = false; $('bt-listar').textContent = 'Listar arquivos';
 }
 $('bt-listar').onclick = listar;
 
-function linhaArquivo(repo, g){
-  const d = document.createElement('div');
+function classePorTamanho(b){
   // 8 GB físicos, mas o Android reserva boa parte. Acima de ~3 GB o sistema
   // tende a matar o app antes de o modelo terminar de carregar.
-  const cls = g.size < 1.6e9 ? 'cabe' : g.size < 3e9 ? 'aperta' : 'nao';
+  return b < 1.6e9 ? 'cabe' : b < 3e9 ? 'aperta' : 'nao';
+}
+function marcarEscolha(el){
+  for(const o of document.querySelectorAll('.arq.escolhido')) o.classList.remove('escolhido');
+  if(el) el.classList.add('escolhido');
+}
+function linhaRemota(repo, g){
+  const d = document.createElement('div');
+  const cls = classePorTamanho(g.size||0);
   d.className = 'arq ' + cls;
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = g.path;
-  d.querySelector('.s').textContent = gb(g.size || 0) + ' · ' +
-    (cls === 'cabe' ? 'ok' : cls === 'aperta' ? 'justo' : 'grande');
+  d.querySelector('.s').textContent = gb(g.size||0) + ' · ' +
+    (cls==='cabe'?'ok':cls==='aperta'?'justo':'grande');
   d.onclick = () => {
-    for(const o of $('lista').querySelectorAll('.arq')) o.classList.remove('escolhido');
-    d.classList.add('escolhido');
-    ESCOLHIDO = { repo, file:g.path, size:g.size || 0,
-      url:'https://huggingface.co/' + repo + '/resolve/main/' + g.path };
-    $('escolhido').textContent = g.path + ' · ' + gb(g.size || 0);
-    $('bt-baixar').disabled = !LLAMA;
-    log('escolhido: ' + g.path);
+    marcarEscolha(d);
+    usarRemoto('https://huggingface.co/' + repo + '/resolve/main/' + g.path, g.path, g.size||0);
   };
   return d;
 }
+function usarRemoto(url, nome, tam){
+  ESCOLHIDO = { url, file:nome, size:tam }; CAMINHO = null;
+  $('escolhido').textContent = nome + (tam ? ' · ' + gb(tam) : '') + ' — pronto para baixar';
+  $('bt-baixar').disabled = !LLAMA;
+  $('bt-carregar').disabled = true;
+  log('escolhido para baixar: ' + nome);
+}
+function usarLocal(caminho, nome, tam){
+  CAMINHO = caminho; ESCOLHIDO = null;
+  $('escolhido').textContent = (nome||caminho) + (tam ? ' · ' + gb(tam) : '') + ' — já no aparelho';
+  $('bt-baixar').disabled = true;
+  $('bt-carregar').disabled = !LLAMA;
+  log('usando arquivo local: ' + caminho);
+}
 
-/* ===================== 2 · baixar ===================== */
+/* ===================== link ou caminho avulso ===================== */
+$('bt-url').onclick = () => {
+  const u = $('url').value.trim();
+  if(!/^https?:\/\/.+\.gguf(\?.*)?$/i.test(u)){
+    $('aviso-lista').className='nota ruim';
+    $('aviso-lista').textContent='O link precisa terminar em .gguf';
+    return;
+  }
+  $('aviso-lista').textContent='';
+  marcarEscolha(null);
+  usarRemoto(u, decodeURIComponent(u.split('/').pop().split('?')[0]), 0);
+};
+$('bt-caminho').onclick = () => {
+  const c = $('caminho').value.trim();
+  if(!c.startsWith('/')){
+    $('aviso-lista').className='nota ruim';
+    $('aviso-lista').textContent='O caminho precisa começar com /';
+    return;
+  }
+  $('aviso-lista').textContent='';
+  marcarEscolha(null);
+  usarLocal(c, c.split('/').pop(), 0);
+};
+
+/* ===================== baixar ===================== */
 let VIGIA = null;
 $('bt-baixar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
   $('bt-baixar').disabled = true; $('bt-cancelar').disabled = false;
+  $('prog').style.width = '0%';
+  $('tx-prog').textContent = 'iniciando…';
+  const t0 = Date.now();
+  let viuMovimento = false;
   log('baixando ' + ESCOLHIDO.file);
-  // O progresso não vem no retorno: é preciso perguntar em intervalos.
+
+  // O progresso não vem no retorno: é preciso perguntar em intervalos. Mostrar
+  // o tempo decorrido importa — sem ele, parado e trabalhando parecem iguais.
   VIGIA = setInterval(async () => {
+    const seg = Math.round((Date.now()-t0)/1000);
+    const relogio = seg < 60 ? seg + 's' : Math.floor(seg/60) + 'm' + String(seg%60).padStart(2,'0');
     try{
-      const p = await LLAMA.getDownloadProgress({ url: ESCOLHIDO.url });
-      const pc = Math.round((p.progress || 0) * 100);
+      const p = await prazo(LLAMA.getDownloadProgress({ url: ESCOLHIDO.url }), 8000, 'progresso');
+      const pc = Math.round((p.progress||0) * 100);
+      const baixou = p.downloadedBytes || 0, total = p.totalBytes || 0;
+      if(baixou > 0) viuMovimento = true;
       $('prog').style.width = pc + '%';
-      $('tx-prog').textContent = pc + '%  ·  ' + mb(p.downloadedBytes||0) + ' de ' + mb(p.totalBytes||0);
+      $('tx-prog').textContent = total
+        ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio
+        : (baixou ? mb(baixou) + ' baixados  ·  ' + relogio
+                  : 'conectando…  ·  ' + relogio);
       if(p.failed){ clearInterval(VIGIA); log('download falhou: ' + (p.errorMessage||'sem detalhe')); }
-    }catch(e){}
-  }, 700);
+    }catch(e){
+      $('tx-prog').textContent = (viuMovimento ? 'baixando' : 'sem resposta do contador') + '  ·  ' + relogio;
+    }
+  }, 600);
+
   try{
-    CAMINHO = await LLAMA.downloadModel({ url: ESCOLHIDO.url, filename: ESCOLHIDO.file });
+    const caminho = await LLAMA.downloadModel({ url: ESCOLHIDO.url, filename: ESCOLHIDO.file });
+    CAMINHO = (typeof caminho === 'string') ? caminho : (caminho && (caminho.path || caminho.localPath)) || null;
     $('prog').style.width = '100%';
-    $('tx-prog').textContent = 'concluído';
-    $('bt-carregar').disabled = false;
+    $('tx-prog').textContent = 'concluído em ' + Math.round((Date.now()-t0)/1000) + 's';
+    $('bt-carregar').disabled = !CAMINHO;
     log('baixado em: ' + CAMINHO);
   }catch(e){
     log('erro no download: ' + e.message);
-    $('tx-prog').textContent = 'falhou';
+    $('tx-prog').textContent = 'falhou: ' + e.message;
   }
   clearInterval(VIGIA);
   $('bt-baixar').disabled = false; $('bt-cancelar').disabled = true;
 };
 $('bt-cancelar').onclick = async () => {
   if(!ESCOLHIDO || !LLAMA) return;
-  try{ await LLAMA.cancelDownload({ url: ESCOLHIDO.url }); log('download cancelado'); }
+  try{ await prazo(LLAMA.cancelDownload({ url: ESCOLHIDO.url }), 8000, 'cancelar'); log('cancelado'); }
   catch(e){ log('cancelar falhou: ' + e.message); }
 };
 
-async function listarLocais(silencioso){
+/* ===================== o que já está no aparelho ===================== */
+/* Três fontes, porque cada uma alcança um lugar diferente:
+   o plugin (sua própria pasta), a pasta externa do app (que não pede
+   permissão) e a pasta Download (que pede acesso a todos os arquivos). */
+const PASTAS = [
+  ['EXTERNAL', '', 'pasta do app'],
+  ['EXTERNAL', 'Download', 'pasta do app/Download'],
+  ['DOCUMENTS', '', 'Documentos'],
+  ['EXTERNAL_STORAGE', 'Download', 'Download do aparelho'],
+  ['EXTERNAL_STORAGE', 'Downloads', 'Downloads do aparelho']
+];
+async function procurarLocais(silencioso){
   if(!LLAMA) return;
-  try{
-    const ms = await LLAMA.getAvailableModels();
-    if(!ms || !ms.length){ if(!silencioso) log('nenhum modelo baixado ainda'); return; }
-    log('no aparelho: ' + ms.length + ' modelo(s)');
-    for(const m of ms){
-      const d = document.createElement('div');
-      d.className = 'arq cabe';
-      d.innerHTML = '<span class="n"></span><span class="s">no aparelho</span>';
-      d.querySelector('.n').textContent = m.name + ' · ' + gb(m.size||0);
-      d.onclick = () => {
-        for(const o of $('lista').querySelectorAll('.arq')) o.classList.remove('escolhido');
-        d.classList.add('escolhido');
-        CAMINHO = m.path; $('bt-carregar').disabled = false;
-        $('escolhido').textContent = m.name + ' (já baixado)';
-        log('usando o que já está no aparelho');
-      };
-      $('lista').appendChild(d);
-    }
-  }catch(e){ log('não consegui listar os locais: ' + e.message); }
-}
-$('bt-locais').onclick = () => { $('lista').innerHTML=''; listarLocais(false); };
+  $('locais').innerHTML = ''; $('aviso-locais').textContent = ''; $('aviso-locais').className='nota';
+  $('pasta').innerHTML = '';
+  const vistos = new Set();
+  let achou = 0;
 
-/* ===================== 3 · carregar ===================== */
+  try{
+    const r = await prazo(LLAMA.getAvailableModels(), 10000, 'lista do plugin');
+    // O plugin devolve {models:[...]}, não um array solto.
+    const ms = (r && (r.models || (Array.isArray(r) ? r : []))) || [];
+    for(const m of ms){
+      if(!m || !m.path || vistos.has(m.path)) continue;
+      vistos.add(m.path); achou++;
+      $('locais').appendChild(linhaLocal(m.path, m.name || m.path.split('/').pop(), m.size||0, 'plugin'));
+    }
+  }catch(e){ log('lista do plugin: ' + e.message); }
+
+  if(TEM_FS){
+    for(const [dir, sub, rotulo] of PASTAS){
+      try{
+        const r = await prazo(FS.readdir({ path: sub, directory: dir }), 8000, 'ler ' + rotulo);
+        const arquivos = (r && r.files) || [];
+        for(const f of arquivos){
+          const nome = f.name || f;
+          if(!/\.gguf$/i.test(nome)) continue;
+          const caminho = (f.uri || '').replace(/^file:\/\//,'') ||
+                          null;
+          if(!caminho || vistos.has(caminho)) continue;
+          vistos.add(caminho); achou++;
+          $('locais').appendChild(linhaLocal(caminho, nome, f.size||0, rotulo));
+        }
+      }catch(e){ /* pasta inacessível é normal; não polui o registro */ }
+    }
+    // Mostrar onde largar um arquivo baixado por fora.
+    try{
+      const u = await prazo(FS.getUri({ path:'', directory:'EXTERNAL' }), 6000, 'caminho da pasta');
+      const p = (u && u.uri || '').replace(/^file:\/\//,'');
+      if(p){
+        $('pasta').innerHTML = '<p class="nota">Baixou o .gguf por fora? Mova para esta pasta e ' +
+          'toque em procurar de novo:</p><code class="cam"></code>';
+        $('pasta').querySelector('.cam').textContent = p;
+      }
+    }catch(e){}
+  }
+
+  if(achou){ log('encontrados ' + achou + ' modelo(s) no aparelho'); }
+  else{
+    $('aviso-locais').textContent = 'Nenhum .gguf encontrado ainda.' +
+      (TEM_FS ? ' A pasta Download só aparece se você conceder "acesso a todos os arquivos" nas permissões do app.'
+              : '');
+    if(!silencioso) log('nenhum modelo encontrado no aparelho');
+  }
+}
+function linhaLocal(caminho, nome, tam, onde){
+  const d = document.createElement('div');
+  d.className = 'arq ' + (tam ? classePorTamanho(tam) : 'cabe');
+  d.innerHTML = '<span class="n"></span><span class="s"></span>';
+  d.querySelector('.n').textContent = nome;
+  d.querySelector('.s').textContent = (tam ? gb(tam) + ' · ' : '') + onde;
+  d.onclick = () => { marcarEscolha(d); usarLocal(caminho, nome, tam); };
+  return d;
+}
+$('bt-procurar').onclick = () => procurarLocais(false);
+
+/* ===================== carregar ===================== */
 $('bt-carregar').onclick = async () => {
   if(!CAMINHO || !LLAMA) return;
   $('bt-carregar').disabled = true;
   estado('mod','warn','carregando…');
   const t0 = Date.now();
   try{
-    const ctx = await LLAMA.initContext({
+    const ctx = await prazo(LLAMA.initContext({
       contextId: ID_CONTEXTO,
       params: {
         model: CAMINHO,
@@ -544,7 +698,7 @@ $('bt-carregar').onclick = async () => {
         // tudo de uma vez: é o que torna possível num aparelho ocupado.
         use_mmap: true, use_mlock: false, n_gpu_layers: 0
       }
-    });
+    }), 180000, 'carregar o modelo');
     CTXID = ID_CONTEXTO;
     const seg = ((Date.now()-t0)/1000).toFixed(1);
     const d = (ctx && ctx.model) || {};
@@ -559,26 +713,26 @@ $('bt-carregar').onclick = async () => {
   }
 };
 
-/* ===================== 4 · gerar ===================== */
+/* ===================== gerar ===================== */
 $('bt-gerar').onclick = async () => {
   if(CTXID === null || !LLAMA) return;
   $('bt-gerar').disabled = true;
-  $('saida').textContent = '—'; $('metricas').textContent = '';
+  $('saida').textContent='—'; $('metricas').textContent='';
   const t0 = Date.now();
   try{
-    const r = await LLAMA.chatWithSystem({
+    const r = await prazo(LLAMA.chatWithSystem({
       contextId: CTXID,
       system: 'Você é direto e responde em português do Brasil.',
       message: $('prompt').value,
-      params: { n_predict: 160, temperature: 0.7, emit_partial_completion: true }
-    });
+      params: { n_predict:160, temperature:0.7, emit_partial_completion:true }
+    }), 300000, 'geração');
     const txt = (r && (r.text || r.content)) || '';
     if(txt && $('saida').textContent === '—') $('saida').textContent = txt;
     const tm = (r && r.timings) || {};
     const seg = ((Date.now()-t0)/1000).toFixed(1);
     $('metricas').textContent =
       (tm.predicted_per_second ? tm.predicted_per_second.toFixed(1) + ' tokens/s  ·  ' : '') +
-      (r.tokens_predicted || 0) + ' tokens  ·  ' + seg + 's';
+      (r.tokens_predicted||0) + ' tokens  ·  ' + seg + 's';
     log('gerou ' + (r.tokens_predicted||0) + ' tokens em ' + seg + 's');
   }catch(e){
     log('erro ao gerar: ' + e.message);
@@ -589,9 +743,9 @@ $('bt-gerar').onclick = async () => {
 
 $('bt-copiar').onclick = async () => {
   const t = $('info').textContent + '\n\n' + LINHAS.join('\n');
-  try{ await navigator.clipboard.writeText(t); $('bt-copiar').textContent = 'copiado'; }
-  catch(e){ $('bt-copiar').textContent = 'não consegui copiar'; }
-  setTimeout(() => $('bt-copiar').textContent = 'Copiar registro', 1800);
+  try{ await navigator.clipboard.writeText(t); $('bt-copiar').textContent='copiado'; }
+  catch(e){ $('bt-copiar').textContent='não consegui copiar'; }
+  setTimeout(() => $('bt-copiar').textContent='Copiar registro', 1800);
 };
 
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
