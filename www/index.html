@@ -190,6 +190,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
   <button id="bt-enviar" aria-label="Enviar">↑</button>
 </div>
 <input type="file" id="arquivo" accept=".txt,.md,.json,.csv,.log,.html,.xml,.srt,text/*" hidden>
+<input type="file" id="modelo-arquivo" accept=".gguf,application/octet-stream" hidden>
 
 <div class="veu" id="veu"></div>
 <section class="folha" id="menu" role="dialog" aria-label="Ajustes">
@@ -216,7 +217,10 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     <section class="carta" id="cartao-locais">
       <p class="titulo">JÁ NO APARELHO</p>
       <p class="nota">Toque num modelo para carregá-lo na hora.</p>
-      <button class="suave espaco" id="bt-procurar">Procurar modelos no aparelho</button>
+      <button class="acao espaco" id="bt-escolher">Escolher um arquivo do aparelho</button>
+      <div class="trilho" id="trilho-import" hidden><i id="prog-import"></i></div>
+      <p class="nota" id="tx-import"></p>
+      <button class="suave espaco" id="bt-procurar">Procurar modelos já importados</button>
       <div id="locais"></div>
       <p class="nota" id="aviso-locais"></p>
       <div id="permissao"></div>
@@ -926,9 +930,9 @@ $('bt-baixar').onclick = async () => {
         avisouParado = true;
         log('mais de 75s sem nenhum byte: o Hugging Face não está respondendo');
         $('escolhido').className = 'nota ruim';
-        $('escolhido').textContent = 'O Hugging Face não está respondendo. Isso costuma ser a ' +
-          'conexão, não o arquivo. Se você já tem um .gguf no aparelho, use "Já no aparelho" ' +
-          'acima — é instantâneo e não depende de internet.';
+        $('escolhido').textContent = 'O Hugging Face não está respondendo por aqui. Caminho que ' +
+          'funciona: baixe o .gguf pelo navegador do celular e use "Escolher um arquivo do ' +
+          'aparelho", em JÁ NO APARELHO — ele importa e carrega sozinho.';
       }
       $('tx-prog').textContent = 'sem resposta há ' + relogio();
     }else if(s > 45){
@@ -1012,8 +1016,8 @@ async function procurarLocais(silencioso){
       const u = await prazo(FS.getUri({ path:'', directory:'EXTERNAL' }), 6000, 'caminho da pasta');
       const p = (u && u.uri || '').replace(/^file:\/\//,'');
       if(p){
-        $('pasta').innerHTML = '<p class="nota">Tem um .gguf baixado por fora? ' +
-          'Mova para esta pasta e procure de novo:</p><code class="cam"></code>';
+        $('pasta').innerHTML = '<p class="nota">Pasta onde os modelos ficam guardados:</p>' +
+          '<code class="cam"></code>';
         $('pasta').querySelector('.cam').textContent = p;
       }
     }catch(e){}
@@ -1022,8 +1026,9 @@ async function procurarLocais(silencioso){
     recado('aviso-locais', achou + ' modelo(s) encontrado(s). Toque para carregar.');
     log('encontrados ' + achou + ' modelo(s) no aparelho');
   }else{
-    recado('aviso-locais', 'Nenhum .gguf encontrado.');
-    if(!silencioso) log('nenhum modelo encontrado');
+    recado('aviso-locais', 'Nenhum modelo importado ainda. Use o botão acima para escolher ' +
+      'um .gguf que já esteja no aparelho — inclusive na pasta Downloads.');
+    if(!silencioso) log('nenhum modelo importado');
   }
   // Dizer se a pasta Download esta visivel vale mais do que uma instrucao
   // generica: ou o modelo que ele ja baixou aparece aqui, ou falta isto.
@@ -1056,6 +1061,85 @@ function linhaLocal(caminho, nome, tam, onde){
   return d;
 }
 $('bt-procurar').onclick = () => ocupado('bt-procurar','procurando…', () => procurarLocais(false));
+
+/* ===================== importar do aparelho ===================== */
+/* Varrer pastas nao resolve: no Android moderno a leitura de Download pode
+   responder vazia mesmo sem dar erro, e foi o que aconteceu aqui. O seletor
+   do sistema contorna isso — o usuario aponta o arquivo e o Android concede
+   acesso aquele arquivo especifico.
+
+   So que o seletor entrega um Blob, nao um caminho, e o llama.cpp precisa de
+   caminho. Entao o arquivo e copiado para a pasta do app em pedacos.
+
+   O tamanho do pedaco NAO e arbitrario: cada pedaco vira base64 sozinho, e
+   base64 so emenda sem preenchimento quando o pedaco e multiplo de 3 bytes.
+   Com 4 MiB o arquivo truncava no primeiro bloco; 3 MiB e divisivel por 3. */
+const PEDACO = 3 * 1024 * 1024;
+function lerBase64(blob){
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => { const s = String(r.result || ''); ok(s.slice(s.indexOf(',') + 1)); };
+    r.onerror = () => erro(new Error('não consegui ler este pedaço do arquivo'));
+    r.readAsDataURL(blob);
+  });
+}
+async function importarModelo(f){
+  const destino = nomePlano(f.name);
+  const t0 = Date.now();
+  $('trilho-import').hidden = false;
+  $('prog-import').style.width = '0%';
+  const pintar = (feito) => {
+    const pc = Math.round(feito / f.size * 100);
+    $('prog-import').style.width = pc + '%';
+    const s = Math.round((Date.now()-t0)/1000);
+    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(f.size) + '  ·  ' +
+      (s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')));
+  };
+  pintar(0);
+  let escrito = 0, primeiro = true;
+  while(escrito < f.size){
+    const fatia = f.slice(escrito, Math.min(escrito + PEDACO, f.size));
+    const b64 = await lerBase64(fatia);
+    if(primeiro){
+      await FS.writeFile({ path:destino, directory:'DATA', data:b64, recursive:true });
+      primeiro = false;
+    }else{
+      await FS.appendFile({ path:destino, directory:'DATA', data:b64 });
+    }
+    escrito += fatia.size;
+    pintar(escrito);
+  }
+  const u = await FS.getUri({ path:destino, directory:'DATA' });
+  const caminho = String((u && u.uri) || '').replace(/^file:\/\//,'');
+  const seg = Math.round((Date.now()-t0)/1000);
+  log('importado em ' + seg + 's: ' + caminho);
+  recado('tx-import', 'Importado em ' + seg + 's. Carregando…');
+  return caminho;
+}
+$('bt-escolher').onclick = () => $('modelo-arquivo').click();
+$('modelo-arquivo').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  if(!/\.gguf$/i.test(f.name)){
+    recado('tx-import', 'Isto não é um arquivo .gguf: ' + f.name, true); return;
+  }
+  if(!TEM_FS){ recado('tx-import', 'O acesso a arquivos não está disponível.', true); return; }
+  log('importando ' + f.name + ' · ' + gb(f.size));
+  await ocupado('bt-escolher', 'importando…', async () => {
+    try{
+      const caminho = await importarModelo(f);
+      marcar(null);
+      usarLocal(caminho, nomePlano(f.name), f.size);
+      await carregarModelo();
+      recado('tx-import', '');
+      $('trilho-import').hidden = true;
+    }catch(err){
+      log('falha ao importar: ' + err.message);
+      recado('tx-import', 'Não consegui importar: ' + err.message, true);
+    }
+  });
+});
 
 /* ===================== carregar ===================== */
 async function carregarModelo(){
