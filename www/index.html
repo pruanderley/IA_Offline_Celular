@@ -288,6 +288,8 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     <section class="carta">
       <p class="titulo">DIAGNÓSTICO</p>
       <button class="suave" id="bt-rede">Testar a rede</button>
+      <button class="suave espaco" id="bt-threads">Medir a melhor quantidade de threads</button>
+      <p class="nota">Precisa de um modelo carregado. Testa 2, 4, 6 e 8, e deixa o melhor escolhido.</p>
       <button class="suave espaco" id="bt-limpar">Limpar a conversa</button>
       <pre id="log" style="max-height:200px; overflow:auto">—</pre>
       <button class="suave espaco" id="bt-copiar">Copiar registro</button>
@@ -465,6 +467,44 @@ async function testarRede(){
   log('--- fim do teste ---');
 }
 $('bt-rede').onclick = () => ocupado('bt-rede','medindo…', testarRede);
+
+/* Qual numero de threads rende mais depende do chip, e supor custa caro.
+   Esta medicao gera o mesmo texto curto com 2, 4, 6 e 8 threads e diz qual
+   venceu — com o modelo ja carregado, leva poucos segundos. */
+async function medirThreads(){
+  if(CTXID === null || !CAMINHO){ log('carregue um modelo antes de medir'); return; }
+  const nucleos = navigator.hardwareConcurrency || 4;
+  const tentar = [2,4,6,8].filter(n => n <= nucleos);
+  const ctx = Number($('ctx').value);
+  let melhor = null;
+  log('--- medindo threads ---');
+  for(const n of tentar){
+    try{
+      await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
+      await LLAMA.initContext({ contextId: ID_CONTEXTO,
+        params:{ model:CAMINHO, n_ctx:ctx, n_threads:n, use_mmap:true, use_mlock:false, n_gpu_layers:0 } });
+      await LLAMA.completion({ contextId: ID_CONTEXTO, params:{ prompt:'oi', n_predict:1, temperature:0 } });
+      const t0 = Date.now();
+      const r = await LLAMA.completion({ contextId: ID_CONTEXTO,
+        params:{ prompt:'Conte de um a vinte.', n_predict:40, temperature:0 } });
+      const seg = (Date.now()-t0)/1000;
+      const toks = r.tokens_predicted || 0;
+      const taxa = toks/seg;
+      log(n + ' threads: ' + taxa.toFixed(1) + ' tok/s (' + toks + ' em ' + seg.toFixed(1) + 's)');
+      if(!melhor || taxa > melhor.taxa) melhor = { n, taxa };
+    }catch(e){ log(n + ' threads: falhou (' + e.message + ')'); }
+  }
+  if(melhor){
+    $('thr').value = String(melhor.n); guardar('threads', String(melhor.n));
+    log('melhor: ' + melhor.n + ' threads, ' + melhor.taxa.toFixed(1) + ' tok/s — já deixei escolhido');
+    estadoTopo('ok','pronto · ' + melhor.n + ' threads');
+    await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
+    await LLAMA.initContext({ contextId: ID_CONTEXTO,
+      params:{ model:CAMINHO, n_ctx:ctx, n_threads:melhor.n, use_mmap:true, use_mlock:false, n_gpu_layers:0 } });
+  }
+  log('--- fim da medição ---');
+}
+$('bt-threads').onclick = () => ocupado('bt-threads','medindo…', medirThreads);
 
 const limparRepo = r => String(r||'').trim().replace(/^\/+|\/+$/g,'');
 async function arquivosDoRepo(repo){
@@ -951,9 +991,15 @@ $('bt-listar').onclick = procurar;
    Entao o padrao e a pasta do proprio app, que sempre funciona, e a pasta
    Download fica como escolha explicita para quem concedeu a permissao. */
 const DESTINOS = [
-  ['DATA', '', 'pasta do app', 'Sempre funciona, sem permissão nenhuma.'],
-  ['EXTERNAL_STORAGE', 'Download/', 'pasta Download',
-   'Só funciona com "acesso a todos os arquivos" concedido em Ajustes → Apps → IA Offline → Acesso especial.']
+  ['DATA', '', 'pasta do app',
+   'Baixa aqui dentro, com barra de progresso, e carrega sozinho no fim. ' +
+   'Some se você desinstalar o app.'],
+  ['ANDROID', '', 'Downloads (pelo Android)',
+   'O sistema baixa e guarda na pasta Downloads, com notificação, sem permissão, ' +
+   'e retoma se a conexão cair. Ao terminar, use "Escolher um arquivo do aparelho" para carregar.'],
+  ['EXTERNAL_STORAGE', 'Download/', 'Downloads (pelo app)',
+   'Grava direto na pasta Downloads, mas só com "acesso a todos os arquivos" ' +
+   'concedido em Ajustes → Apps → IA Offline → Acesso especial.']
 ];
 function pintarDestinos(){
   const atual = ler('destino','DATA');
@@ -1029,6 +1075,19 @@ async function baixarPelaPagina(url, nome, aoProgredir, dir, prefixo, rotulo){
    diferentes no aparelho dele: o fetch do WebView (o unico que comprovadamente
    alcanca o Hugging Face ali), o baixador do Filesystem e o do proprio plugin.
    Cada queda fica no registro, com o motivo. */
+/* Entrega o link ao WebView, que o repassa ao DownloadManager do Android.
+   Dali em diante quem baixa e o sistema: notificacao propria, continua com o
+   app fechado, retoma queda de conexao e grava na pasta Downloads publica sem
+   permissao nenhuma. O app nao acompanha o progresso porque nao e mais ele
+   quem baixa — por isso esta rota e uma escolha, nao o padrao. */
+function entregarAoAndroid(url){
+  const a = document.createElement('a');
+  a.href = url; a.download = nomePlano(url.split('/').pop().split(/[?#]/)[0]);
+  a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 2000);
+}
+
 async function baixarArquivo(url, nome, aoProgredir){
   const plano = nomePlano(nome);
   const [dir, prefixo, rotulo] = destinoEscolhido();
@@ -1115,6 +1174,17 @@ $('bt-baixar').onclick = async () => {
       $('tx-prog').textContent = 'conectando…  ·  ' + relogio();
     }
   };
+  if(ler('destino','DATA') === 'ANDROID'){
+    entregarAoAndroid(ESCOLHIDO.url);
+    $('tx-prog').textContent = 'entregue ao Android — acompanhe pela notificação';
+    $('escolhido').className = 'nota bom';
+    $('escolhido').textContent = 'O sistema está baixando ' + ESCOLHIDO.file + ' para a pasta ' +
+      'Downloads. Quando terminar, toque em "Escolher um arquivo do aparelho", aqui em cima, ' +
+      'e selecione o arquivo.';
+    log('download entregue ao gerenciador do Android');
+    $('bt-baixar').disabled = false; $('bt-cancelar').disabled = true;
+    return;
+  }
   log('baixando ' + ESCOLHIDO.file);
   pintar();
   VIGIA = setInterval(pintar, 600);
@@ -1325,12 +1395,17 @@ async function carregarModelo(){
       // quem paga essa leitura e a primeira geracao — 18s para responder
       // 'Ola'. Uma geracao minuscula aqui paga essa conta enquanto a tela ja
       // diz 'carregando', que e quando a espera e esperada.
-      try{
-        const tw = Date.now();
-        await prazo(LLAMA.completion({ contextId: ID_CONTEXTO,
-          params: { prompt:'oi', n_predict:1, temperature:0 } }), 120000, 'aquecimento');
-        log('modelo aquecido em ' + ((Date.now()-tw)/1000).toFixed(1) + 's');
-      }catch(e){ log('aquecimento pulado: ' + e.message); }
+      // O aquecimento paga a leitura dos pesos do armazenamento, mas segurar
+      // o carregamento ate ele terminar so troca uma espera por outra. Solto,
+      // ele corre enquanto a pessoa le a tela ou digita a primeira pergunta.
+      (async () => {
+        try{
+          const tw = Date.now();
+          await LLAMA.completion({ contextId: ID_CONTEXTO,
+            params: { prompt:'oi', n_predict:1, temperature:0 } });
+          log('modelo aquecido em ' + ((Date.now()-tw)/1000).toFixed(1) + 's');
+        }catch(e){ log('aquecimento pulado: ' + e.message); }
+      })();
       NOME_CARREGADO = CAMINHO.split('/').pop().replace(/\.gguf$/i,'');
       const seg = ((Date.now()-t0)/1000).toFixed(1);
       const d = (ctx && ctx.model) || {};
@@ -1392,7 +1467,10 @@ function iniciar(){
   TEM_FS   = nativo && existe('Filesystem');
 
   const nucleos = navigator.hardwareConcurrency || 4;
-  const sel = $('thr'); const bom = Math.max(1, nucleos-2);
+  // Celular tem nucleos rapidos e lentos. Usar todos faz os rapidos esperarem
+  // pelos lentos a cada passo, e o conjunto anda na velocidade do mais lento.
+  // Em 8 nucleos, 4 costuma render mais que 6.
+  const sel = $('thr'); const bom = nucleos >= 8 ? 4 : Math.max(1, nucleos-1);
   for(let n=1; n<=nucleos; n++){
     const o=document.createElement('option');
     o.value=n; o.textContent=n+(n===bom?' (recomendado)':''); sel.appendChild(o);

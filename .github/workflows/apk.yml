@@ -107,6 +107,12 @@ jobs:
       - name: Corrigir a deteccao de fim de resposta
         run: python3 .github/corrigir-parada.py
 
+      # Sem um DownloadListener o WebView ignora links de arquivo. Com ele, o
+      # DownloadManager do Android grava na pasta Downloads publica sem
+      # permissao, com notificacao, e retoma quando a conexao cai.
+      - name: Ligar o baixador do Android
+        run: python3 .github/baixador-android.py
+
       - name: Mostrar a configuracao que sera compilada
         run: |
           echo "--- variables.gradle ---"; cat android/variables.gradle || true
