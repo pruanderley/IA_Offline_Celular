@@ -124,6 +124,9 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
    1,8 GB e conversar, entao a cor tem que avisar antes disso. */
 .arq.v-lento .s{ color:var(--erro); }
 .arq.v-rapido .s{ color:var(--realce); }
+.marcar{ display:flex; align-items:center; gap:10px; margin-top:12px; cursor:pointer;
+  font-size:.85rem; }
+.marcar input{ width:18px; height:18px; accent-color:var(--realce); flex:none; }
 .anexo button{ flex:none; width:28px; height:28px; border-radius:50%; border:none;
   background:transparent; color:var(--fraco); font:inherit; font-size:14px; cursor:pointer; }
 .envio .clipe{ flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--borda);
@@ -281,6 +284,11 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <select id="ctx"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select>
       <label for="thr">Threads</label>
       <select id="thr"></select>
+      <label class="marcar">
+        <input type="checkbox" id="forcar">
+        <span>Tentar modelos acima do limite</span>
+      </label>
+      <p class="nota" id="nota-limite"></p>
       <div class="dupla espaco">
         <button class="acao" id="bt-carregar" disabled>Carregar</button>
         <button class="suave" id="bt-descarregar" disabled>Descarregar</button>
@@ -1365,12 +1373,8 @@ $('bt-copiar').onclick = async () => {
 };
 
 /* ===================== escolher e baixar ===================== */
-function classePorTamanho(b){
-  if(!b) return '';
-  // 8 GB fisicos, mas o Android reserva boa parte. Acima de ~3 GB o sistema
-  // tende a matar o app antes de o modelo terminar de carregar.
-  return b < 1.6e9 ? 'cabe' : b < 3e9 ? 'aperta' : 'nao';
-}
+const classePorTamanho = b => classeDoTamanho(b);
+
 /* ===================== velocidade da quantizacao =====================
 
    Nem todo .gguf do mesmo modelo anda igual nesta CPU, e a diferenca e
@@ -1425,8 +1429,89 @@ function velocidadeDaQuant(nome){
   return { classe:'medio', rotulo:'velocidade m\u00e9dia' };
 }
 
-const veredito = b => !b ? 'tamanho desconhecido'
-  : (b < 1.6e9 ? 'ok' : b < 3e9 ? 'justo' : 'grande demais');
+/* ===================== o que esta maquina aguenta =====================
+
+   Os limites nao sao mais chumbados. Eles eram: 1,6 GB e 3 GB, numeros
+   tirados de UM aparelho. Num PC de 32 GB isso seria bobagem, e num
+   telefone de 4 GB seria otimista demais.
+
+   Agora a conta sai da propria maquina:
+
+     navigator.deviceMemory       RAM em GB. O Chrome limita o valor em 8,
+                                  entao uma maquina de 32 GB tambem diz 8 --
+                                  isto e teto de informacao, nao de hardware,
+                                  e por isso o numero aparece na tela: quem
+                                  sabe que tem mais pode passar por cima.
+     userAgentData.mobile         telefone ou computador. Muda a fatia,
+                                  porque o Android reserva muito mais para
+                                  si do que o Windows.
+
+   No navegador ha um teto a mais, e este e de verdade: uma instancia
+   WebAssembly tem 4 GB de memoria enderecavel. Nao importa o tamanho da
+   maquina.
+
+   E nada disto bloqueia: o limite vira AVISO. Quem conhece a propria
+   maquina marca "tentar mesmo assim" e o app tenta. Avisar e informar;
+   impedir seria decidir no lugar de quem tem o computador na frente. */
+const GB = 1073741824;
+
+function limites(){
+  const ram = Number(navigator.deviceMemory) || 0;
+  const movel = navigator.userAgentData
+    ? !!navigator.userAgentData.mobile
+    : (navigator.maxTouchPoints > 0 && /Android|iPhone|iPad/i.test(navigator.userAgent));
+  const naWeb = !(window.Capacitor && window.Capacitor.getPlatform
+                  && window.Capacitor.getPlatform() !== 'web'
+                  && !/navegador/i.test(window.Capacitor.getPlatform()));
+
+  // Fatia da RAM que um modelo pode ocupar sem o sistema reclamar. O
+  // Android reserva bem mais para si, por isso a diferenca.
+  const fOk    = movel ? 0.20 : 0.28;
+  const fJusto = movel ? 0.37 : 0.45;
+
+  const base = ram ? ram * GB : (movel ? 4.3 * GB : 7 * GB);
+  let ok = base * fOk, justo = base * fJusto;
+
+  // O teto do WebAssembly e de endereco, nao de memoria disponivel.
+  const tetoWasm = naWeb ? 3.5 * GB : Infinity;
+  justo = Math.min(justo, tetoWasm);
+  ok = Math.min(ok, justo);
+
+  return { ram, movel, naWeb, ok, justo, tetoWasm };
+}
+
+const forcar = () => ler('forcar-tamanho','') === 'sim';
+
+/* Mostrar a conta, e nao so o resultado. Quem discorda do numero precisa
+   ver de onde ele saiu para decidir se passa por cima. */
+function pintarLimite(){
+  const L = limites();
+  const g = b => (b/GB).toFixed(1) + ' GB';
+  const maquina = (L.ram ? L.ram + ' GB de RAM' : 'RAM desconhecida') +
+                  (L.movel ? ', telefone' : ', computador');
+  let t = maquina + ' → confortável até ' + g(L.ok) + ', aperta até ' + g(L.justo) + '.';
+  t += ' Acima disso o Android tende a encerrar o app durante a carga.';
+  if(forcar()) t += ' Você marcou para tentar mesmo assim.';
+  const el = $('nota-limite');
+  if(el) el.textContent = t;
+}
+
+function veredito(b){
+  if(!b) return 'tamanho desconhecido';
+  const L = limites();
+  if(b < L.ok) return 'ok';
+  if(b < L.justo) return 'justo';
+  if(b >= L.tetoWasm) return 'n\u00e3o cabe no WebAssembly';
+  return 'acima do que esta m\u00e1quina aguenta';
+}
+
+function classeDoTamanho(b){
+  if(!b) return '';
+  const L = limites();
+  if(b < L.ok) return '';
+  if(b < L.justo) return 'justo';
+  return forcar() ? 'justo' : 'nao';
+}
 function marcar(el){
   for(const o of document.querySelectorAll('.arq.escolhido')) o.classList.remove('escolhido');
   if(el) el.classList.add('escolhido');
@@ -2132,6 +2217,15 @@ function iniciar(){
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
   MMPROJ = ler('mmproj','') || null;
+
+  // O limite vira aviso quando ele marca: e o aparelho dele.
+  $('forcar').checked = forcar();
+  $('forcar').onchange = () => {
+    guardar('forcar-tamanho', $('forcar').checked ? 'sim' : '');
+    pintarLimite(); procurarLocais(true);
+    if($('lista').children.length) procurar();
+  };
+  pintarLimite();
   pintarOpcoes(); pintarSugestoes(); pintarDestinos(); pintarVisao(); rotularBusca();
   $('sistema').value = ler('sistema', SISTEMA_PADRAO);
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);

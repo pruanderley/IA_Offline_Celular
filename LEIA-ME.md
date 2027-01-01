@@ -142,19 +142,32 @@ download do Android. Os modelos ficam no armazenamento do navegador, pelo
 E os modelos precisam ser menores — de 0,5B a 1,5B é o realista no
 navegador.
 
-## Limites reais, medidos antes de começar
+## Os limites saem da máquina, não do código
 
-| Item | Valor |
-|---|---|
-| Arquiteturas compiladas | só `arm64-v8a` |
-| NDK exigido pelo plugin | 29.0.13113456 |
-| CMake exigido | 3.22.1 |
-| Java | 21 |
+Eram dois números chumbados — 1,6 GB e 3 GB — tirados de **um** aparelho.
+Num PC de 32 GB isso é bobagem; num telefone de 4 GB é otimista demais.
 
-Num aparelho de 8 GB de RAM física, o Android reserva boa parte para si.
-Modelos até ~1,6 GB entram com folga; de 1,6 a 3 GB ficam apertados; acima
-disso o sistema tende a matar o app antes de terminar de carregar. Por isso
-a lista de arquivos marca cada um com **ok**, **justo** ou **grande**.
+Agora a conta sai de `navigator.deviceMemory` (RAM em GB) e de
+`userAgentData.mobile` (telefone ou computador), porque o Android reserva
+bem mais para si do que o Windows. No navegador entra um teto a mais, e
+esse é de endereço e não de memória: **uma instância WebAssembly tem 4 GB**,
+qualquer que seja o tamanho da máquina.
+
+| Máquina | Confortável | Aperta até |
+|---|---|---|
+| Celular 8 GB, no APK | 1,6 GB | 3,0 GB |
+| Notebook 8 GB, no navegador | 2,2 GB | 3,5 GB (teto do WASM) |
+| PC 16 GB, no navegador | 3,5 GB | 3,5 GB (teto do WASM) |
+| PC 32 GB, no APK | 9,0 GB | 14,4 GB |
+
+A primeira linha reproduz o que estava medido neste LEIA-ME antes de a
+fórmula existir, o que é um bom sinal de que ela não foi inventada.
+
+**E nada disso bloqueia.** O limite é aviso: há uma caixa *"Tentar modelos
+acima do limite"* nos Ajustes. O Chrome não informa mais que 8 GB de RAM,
+então quem tem mais do que isso precisa mesmo passar por cima — e a tela
+diz isso. Avisar é informar; impedir seria decidir no lugar de quem tem o
+computador na frente.
 
 ## Três defeitos do plugin, corrigidos no build
 

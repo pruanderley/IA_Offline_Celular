@@ -117,11 +117,12 @@
          Sem o aviso, um arquivo de 4,4 GB falha no meio da carga com uma
          mensagem de memoria que nao explica nada. Melhor dizer antes. */
       const tam = Number(params.tamanho) || 0;
-      if(tam > 3.5e9){
+      if(tam > 3.5 * 1073741824 && !params.forcar){
         throw new Error(
           'este modelo tem ' + (tam/1073741824).toFixed(1) + ' GB e nao cabe numa ' +
-          'instancia WebAssembly, que tem teto de 4 GB. Escolha uma versao menor ' +
-          'do mesmo modelo -- num computador de 8 GB de RAM, ate cerca de 2 GB.');
+          'instancia WebAssembly, que tem teto de 4 GB de endereco. Escolha uma ' +
+          'versao menor, ou marque "Tentar modelos acima do limite" nos Ajustes ' +
+          'se quiser que ele tente assim mesmo.');
       }
 
       const caminho = params.model;
