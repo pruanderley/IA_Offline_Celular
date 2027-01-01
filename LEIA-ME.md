@@ -142,24 +142,30 @@ O runner do GitHub é descartável: sem uma chave própria, o Gradle cria uma
 nova e aleatória a cada execução. Por isso a chave é gerada uma vez, por
 você, e guardada nos *secrets* do repositório.
 
-No PC, uma vez só:
+No PC, uma vez só, no PowerShell, de dentro da pasta do projeto:
 
 ```
-keytool -genkeypair -v -keystore chave.jks -alias iaoffline   -keyalg RSA -keysize 4096 -validity 10000
+powershell -ExecutionPolicy Bypass -File .github\criar-chave.ps1
 ```
 
-Guarde o `chave.jks` e as senhas **fora** da pasta do projeto e faça
-cópia. Perder essa chave significa nunca mais conseguir atualizar o app
-de quem já o instalou.
+O script confere se o `keytool` existe (e diz como instalar pelo Scoop se
+não existir), gera a chave em `%USERPROFILE%\chaves-ia-off-celular\` —
+**fora** da pasta do projeto, de propósito, porque dentro dela um dia ela
+acabaria num commit — e já escreve o base64 numa linha só, pronto para
+colar. A senha é digitada no próprio `keytool` e não na linha de comando,
+onde ficaria no histórico do PowerShell.
+
+Guarde essa pasta **em outro lugar também**. Perder a chave significa nunca
+mais conseguir atualizar o app de quem já o instalou; não há recuperação.
 
 Depois, em **Settings → Secrets and variables → Actions**, crie quatro:
 
 | Secret | Valor |
 |---|---|
-| `ANDROID_KEYSTORE_BASE64` | saída de `base64 -w0 chave.jks` (no Windows: `certutil -encode`) |
+| `ANDROID_KEYSTORE_BASE64` | o conteúdo de `chave-base64.txt` |
 | `ANDROID_KEYSTORE_PASSWORD` | a senha da keystore |
-| `ANDROID_KEY_ALIAS` | `iaoffline` |
-| `ANDROID_KEY_PASSWORD` | a senha da chave |
+| `ANDROID_KEY_ALIAS` | `iaoffcelular` |
+| `ANDROID_KEY_PASSWORD` | a mesma senha (o formato PKCS12, padrão do keytool, não aceita uma senha separada para a chave) |
 
 O workflow para com a causa na tela se algum dos quatro faltar, em vez de
 compilar um APK que ninguém consegue atualizar. Ao final ele imprime a
