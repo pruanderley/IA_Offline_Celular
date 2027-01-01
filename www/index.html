@@ -963,8 +963,9 @@ function bytesParaBase64(bytes){
     s += String.fromCharCode.apply(null, bytes.subarray(i, i + passo));
   return btoa(s);
 }
-async function baixarPelaPagina(url, nome, aoProgredir){
-  const destino = nomePlano(nome);
+async function baixarPelaPagina(url, nome, aoProgredir, dir, prefixo, rotulo){
+  const destino = (prefixo || '') + nomePlano(nome);
+  dir = dir || 'DATA'; rotulo = rotulo || 'pasta do app';
   const r = await prazo(fetch(url), 30000, 'conexão');
   if(!r.ok) throw new Error('HTTP ' + r.status);
   if(!r.body || !r.body.getReader) throw new Error('este WebView não transmite em fluxo');
@@ -973,8 +974,8 @@ async function baixarPelaPagina(url, nome, aoProgredir){
   let sobra = new Uint8Array(0), baixado = 0, primeiro = true;
   const gravar = async bytes => {
     const b64 = bytesParaBase64(bytes);
-    if(primeiro){ await FS.writeFile({ path:destino, directory:'DATA', data:b64, recursive:true }); primeiro = false; }
-    else await FS.appendFile({ path:destino, directory:'DATA', data:b64 });
+    if(primeiro){ await FS.writeFile({ path:destino, directory:dir, data:b64, recursive:true }); primeiro = false; }
+    else await FS.appendFile({ path:destino, directory:dir, data:b64 });
   };
   for(;;){
     const { done, value } = await leitor.read();
@@ -990,10 +991,10 @@ async function baixarPelaPagina(url, nome, aoProgredir){
     aoProgredir(baixado, total);
   }
   if(sobra.length) await gravar(sobra);
-  const u = await FS.getUri({ path:destino, directory:'DATA' });
+  const u = await FS.getUri({ path:destino, directory:dir });
   const c = String((u && u.uri) || '').replace(/^file:\/\//,'');
   if(!c) throw new Error('o download não devolveu caminho');
-  return { caminho:c, onde:'pasta do app' };
+  return { caminho:c, onde:rotulo };
 }
 
 /* Tres mecanismos de rede diferentes, nesta ordem, porque falharam de formas
@@ -1005,8 +1006,14 @@ async function baixarArquivo(url, nome, aoProgredir){
   const [dir, prefixo, rotulo] = destinoEscolhido();
   const rotas = [];
 
-  if(TEM_FS && FS.writeFile && dir === 'DATA')
-    rotas.push(['pelo WebView', () => baixarPelaPagina(url, nome, aoProgredir)]);
+  if(TEM_FS && FS.writeFile){
+    rotas.push(['pelo WebView, na ' + rotulo,
+      () => baixarPelaPagina(url, nome, aoProgredir, dir, prefixo, rotulo)]);
+    // Se a pasta Download foi escolhida e o Android recusar, nao desistir do
+    // modelo por causa do lugar: gravar na pasta do app e avisar.
+    if(dir !== 'DATA') rotas.push(['pelo WebView, na pasta do app',
+      () => baixarPelaPagina(url, nome, aoProgredir, 'DATA', '', 'pasta do app')]);
+  }
 
   if(TEM_FS && FS.downloadFile) rotas.push(['pelo Filesystem', async () => {
     let ouvinte = null;
@@ -1294,6 +1301,16 @@ async function carregarModelo(){
           use_mmap:true, use_mlock:false, n_gpu_layers:0 }
       }), 240000, 'carregar o modelo');
       CTXID = ID_CONTEXTO;
+      // use_mmap deixa os pesos serem lidos do armazenamento sob demanda, e
+      // quem paga essa leitura e a primeira geracao — 18s para responder
+      // 'Ola'. Uma geracao minuscula aqui paga essa conta enquanto a tela ja
+      // diz 'carregando', que e quando a espera e esperada.
+      try{
+        const tw = Date.now();
+        await prazo(LLAMA.completion({ contextId: ID_CONTEXTO,
+          params: { prompt:'oi', n_predict:1, temperature:0 } }), 120000, 'aquecimento');
+        log('modelo aquecido em ' + ((Date.now()-tw)/1000).toFixed(1) + 's');
+      }catch(e){ log('aquecimento pulado: ' + e.message); }
       NOME_CARREGADO = CAMINHO.split('/').pop().replace(/\.gguf$/i,'');
       const seg = ((Date.now()-t0)/1000).toFixed(1);
       const d = (ctx && ctx.model) || {};
