@@ -46,6 +46,7 @@
   let wllama = null;          // a instancia, criada na primeira carga
   let carregado = null;       // qual "caminho" esta carregado agora
   let abortando = null;       // AbortController da geracao em curso
+  let paradoPorNos = false;   // true so quando o proprio app mandou parar
   const blobs = new Map();    // chave -> Blob, para arquivo do computador
   const ouvintes = new Map(); // evento -> Set de funcoes
 
@@ -76,6 +77,28 @@
 
   const ehBlob = c => typeof c === 'string' && c.startsWith('arquivo:');
 
+  /* POR QUE ESTA FUNCAO EXISTE
+
+     A primeira versao fazia  if(/abort/i.test(erro)) engolir  para ignorar
+     quando o proprio app manda parar. Mas o Emscripten chama ABORT quando
+     fica sem memoria -- entao o filtro engolia, em silencio, justamente o
+     erro que precisava ser lido. O sintoma na tela era uma resposta vazia,
+     '(sem resposta)', sem nenhuma pista do motivo.
+
+     Agora so o que NOS mandamos parar e ignorado, pela marca paradoPorNos.
+     Qualquer outra coisa sobe -- e, quando e um ABORT do Emscripten, sobe
+     traduzida, porque '(ABORT)' sozinho nao diz nada a ninguem. */
+  function traduzir(e){
+    const m = String((e && e.message) || e || '');
+    if(/\bABORT\b|out of memory|OOM|memory access out of bounds|Cannot enlarge memory/i.test(m)){
+      return new Error(
+        'o WebAssembly ficou sem memoria. Uma instancia tem teto de 4 GB, e dentro ' +
+        'dele precisa caber o modelo, o cache de atencao do contexto e as threads. ' +
+        'Tente um modelo menor, um contexto menor (1024) ou menos threads.');
+    }
+    return e instanceof Error ? e : new Error(m || 'falhou sem dizer o motivo');
+  }
+
   /* O armazenamento do navegador pode simplesmente nao responder: janela
      anonima, permissao negada, perfil novo. Medido aqui: em Chrome sem
      perfil, cacheManager.list() fica pendente para sempre.
@@ -102,6 +125,16 @@
         n_ctx: Number(params.n_ctx) || 2048,
         n_threads: Number(params.n_threads) || undefined,
         n_batch: 256,
+        /* UM SLOT SO. Sem isto o llama.cpp pode reservar o cache de
+           atencao para varias conversas em paralelo, e o cache e o que
+           mais cresce depois dos pesos. Num teto de 4 GB, reservar o
+           dobro ou o triplo do necessario e a diferenca entre carregar e
+           morrer na primeira geracao -- que foi o sintoma aqui: o modelo
+           entrou e a resposta saiu vazia. */
+        n_parallel: 1,
+        /* O cache de atencao todo num bloco so, em vez de um por
+           sequencia. Mesma razao: menos memoria reservada. */
+        kv_unified: true,
         // O app pede flash_attn e cache quantizado. O wllama nao expoe os
         // dois com esses nomes, entao o que nao existir aqui simplesmente
         // nao e passado -- e a tela vai dizer "seguro" em vez de "rapido".
@@ -131,14 +164,16 @@
       }
 
       const caminho = params.model;
-      if(ehBlob(caminho)){
-        const b = blobs.get(caminho);
-        if(!b) throw new Error('o arquivo escolhido nao esta mais na memoria; escolha de novo');
-        await w.loadModel([b], carga);
-      }else{
-        // Ja baixado antes: o cacheManager devolve sem ir a rede.
-        await w.loadModelFromUrl(caminho, carga);
-      }
+      try{
+        if(ehBlob(caminho)){
+          const b = blobs.get(caminho);
+          if(!b) throw new Error('o arquivo escolhido nao esta mais na memoria; escolha de novo');
+          await w.loadModel([b], carga);
+        }else{
+          // Ja baixado antes: o cacheManager devolve sem ir a rede.
+          await w.loadModelFromUrl(caminho, carga);
+        }
+      }catch(e){ throw traduzir(e); }
       carregado = caminho;
 
       // O wllama nao informa a contagem de parametros, entao o campo fica
@@ -165,12 +200,14 @@
     },
 
     async stopCompletion(){
+      paradoPorNos = true;
       if(abortando){ try{ abortando.abort(); }catch(e){} }
     },
 
     async completion({ params }){
       const w = await instancia();
       abortando = new AbortController();
+      paradoPorNos = false;
       let saiu = '';
       try{
         await w.createCompletion({
@@ -187,9 +224,8 @@
           }
         });
       }catch(e){
-        if(e && /abort/i.test(String(e.message || e))) { /* parado de proposito */ }
-        else throw e;
-      }finally{ abortando = null; }
+        if(!paradoPorNos) throw traduzir(e);
+      }finally{ abortando = null; paradoPorNos = false; }
       return { text: saiu, tokens_predicted: saiu ? undefined : 0 };
     },
 
@@ -200,37 +236,66 @@
       if(system) lista.push({ role:'system', content: system });
       for(const m of (messages || [])) lista.push({ role:m.role, content:m.content });
 
-      let saiu = '';
+      let saiu = '', pedacos = 0;
+      paradoPorNos = false;
       const t0 = Date.now();
+
+      // Alguns GGUF vem sem molde de conversa. Sem ele o createChatCompletion
+      // nao tem como montar o prompt, e a resposta sai vazia -- que foi
+      // exatamente o sintoma aqui. Neste caso monta-se o prompt a mao.
+      let temMolde = true;
       try{
-        await w.createChatCompletion({
-          messages: lista,
-          max_tokens: Number(params.n_predict) || 512,
-          temperature: Number(params.temperature) || 0.7,
-          // O MESMO motivo da janela de conversa do app: com o prefixo
-          // intacto, so o que mudou e reprocessado.
-          cache_prompt: true,
-          abortSignal: abortando.signal,
-          stream: true,
-          onData: c => {
-            const t = (c && c.content) || '';
-            if(!t) return;
-            saiu += t;
-            emitir('@LlamaCpp_onToken', { contextId: 1, token: t });
-          }
-        });
+        const info = w.getLoadedContextInfo ? w.getLoadedContextInfo() : null;
+        if(info && info.has_chat === false) temMolde = false;
+      }catch(e){}
+
+      const aoPedaco = c => {
+        const t = (c && c.content) || '';
+        if(!t) return;
+        saiu += t; pedacos++;
+        emitir('@LlamaCpp_onToken', { contextId: 1, token: t });
+      };
+
+      try{
+        if(temMolde){
+          await w.createChatCompletion({
+            messages: lista,
+            max_tokens: Number(params.n_predict) || 512,
+            temperature: Number(params.temperature) || 0.7,
+            // O MESMO motivo da janela de conversa do app: com o prefixo
+            // intacto, so o que mudou e reprocessado.
+            cache_prompt: true,
+            abortSignal: abortando.signal,
+            stream: true,
+            onData: aoPedaco
+          });
+        }else{
+          const texto = lista.map(m =>
+            (m.role === 'system' ? '' : (m.role === 'user' ? 'Usuario: ' : 'Assistente: ')) +
+            m.content).join('\n\n') + '\n\nAssistente:';
+          await w.createCompletion({
+            prompt: texto,
+            max_tokens: Number(params.n_predict) || 512,
+            temperature: Number(params.temperature) || 0.7,
+            abortSignal: abortando.signal,
+            stream: true,
+            onData: aoPedaco
+          });
+        }
       }catch(e){
-        if(e && /abort/i.test(String(e.message || e))) { /* parado de proposito */ }
-        else throw e;
-      }finally{ abortando = null; }
+        if(!paradoPorNos) throw traduzir(e);
+      }finally{ abortando = null; paradoPorNos = false; }
 
       const seg = (Date.now() - t0) / 1000;
-      // O app usa tokens_predicted para a conta de tok/s. Sem o numero
-      // exato, a estimativa por caracteres erra pouco e erra sempre para o
-      // mesmo lado, que e melhor do que nao mostrar nada.
-      const aprox = Math.max(1, Math.round(saiu.length / 3.5));
-      return { text: saiu, tokens_predicted: aprox,
-               timings: { predicted_per_second: seg ? aprox / seg : 0 } };
+      // pedacos conta as chamadas do stream, que e mais proximo do numero
+      // real de tokens do que dividir caracteres por 3,5.
+      const toks = pedacos || (saiu ? Math.max(1, Math.round(saiu.length / 3.5)) : 0);
+      if(!saiu && !paradoPorNos){
+        throw new Error('o modelo carregou mas nao gerou nenhum token' +
+          (temMolde ? '' : ' (este arquivo nao traz molde de conversa)') + '.');
+      }
+      return { text: saiu, tokens_predicted: toks,
+               timings: { predicted_per_second: seg ? toks / seg : 0 } };
     },
 
     // Visao: o wllama tem suporte a modalidade, mas depende do modelo

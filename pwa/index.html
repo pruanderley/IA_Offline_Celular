@@ -412,7 +412,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
      pedir um endereco novo para o ponte.js e o cache antigo nao tem
      resposta. Mudar este numero a cada correcao da ponte e a garantia de
      que ela chega. -->
-<script src="ponte.js?v=2"></script>
+<script src="ponte.js?v=3"></script>
 <script>
 /* ===========================================================================
    IA Off Celular — conversa com um modelo que roda dentro do aparelho.
@@ -2082,7 +2082,11 @@ async function carregarModelo(){
       const proj = MMPROJ || ler('mmproj','');
       if(proj){ MMPROJ = proj; ligarVisao(proj); }
       pintarVisao();
-      NOME_CARREGADO = CAMINHO.split('/').pop().replace(/\.gguf$/i,'');
+      // O "arquivo:" e so a marca interna da ponte para um .gguf escolhido
+      // do computador. Mostrar isso como se fosse parte do nome do modelo
+      // polui a conversa inteira, em cada resposta.
+      NOME_CARREGADO = CAMINHO.split('/').pop()
+        .replace(/^arquivo:/i,'').replace(/\.gguf$/i,'');
       const seg = ((Date.now()-t0)/1000).toFixed(1);
       const d = (ctx && ctx.model) || {};
       $('nome-modelo').textContent = NOME_CARREGADO;
