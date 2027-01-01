@@ -36,7 +36,12 @@
 (() => {
   'use strict';
 
-  const CAMINHOS = { wasm: './vendor/wllama/wllama.wasm' };
+  /* A chave e 'default', e nao 'wasm'. O proprio pacote mostra a diferenca
+     em wasm-from-cdn.js: o build principal usa { default: ... } e so o
+     build de compatibilidade usa { wasm: ... }. Trocar os dois nao da erro
+     ao criar a instancia -- da na hora de carregar o modelo, com a
+     mensagem '"default" is missing from pathConfig'. */
+  const CAMINHOS = { default: './vendor/wllama/wllama.wasm' };
 
   let wllama = null;          // a instancia, criada na primeira carga
   let carregado = null;       // qual "caminho" esta carregado agora

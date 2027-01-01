@@ -16,7 +16,7 @@
    Aqui quem serve e o servidor.py ao lado, que manda os de verdade. Fazer
    as duas coisas seria uma gambiarra em cima de algo que ja funciona. */
 
-const CACHE = 'iaoff-web-v1';
+const CACHE = 'iaoff-web-v2';
 
 /* O wasm do wllama tem 9,7 MB. Ele entra no cache sob demanda, na primeira
    vez que for buscado, e nao no install: travar a instalacao do app em dez
@@ -72,8 +72,30 @@ self.addEventListener('fetch', e => {
     return;
   }
 
-  // Resto: cache primeiro, atualizando por tras. O wasm grande cai aqui e
-  // e guardado na primeira busca.
+  /* CODIGO DO APP: rede primeiro.
+     Esta parte comecou errada, e custou uma sessao de depuracao: com cache
+     primeiro, trocar o ponte.js nao surtia efeito nenhum -- o navegador
+     continuava rodando a versao antiga e o erro corrigido continuava
+     aparecendo. Para quem desenvolve, isso e veneno: parece que a correcao
+     nao funcionou, quando ela nem chegou a rodar.
+     O .wasm fica de fora porque tem 9,7 MB e nao muda; esse sim vale
+     servir do cache e atualizar por tras. */
+  const codigoDoApp = /\.(html|js|mjs|json)$/i.test(url.pathname) || url.pathname.endsWith('/');
+
+  if(codigoDoApp){
+    e.respondWith(
+      fetch(req).then(res => {
+        if(res && res.ok){
+          const copia = res.clone();
+          caches.open(CACHE).then(c => c.put(req, copia)).catch(() => {});
+        }
+        return res;
+      }).catch(() => caches.match(req))
+    );
+    return;
+  }
+
+  // O resto (o wasm, os icones): cache primeiro, atualizando por tras.
   e.respondWith(
     caches.match(req).then(hit => {
       const rede = fetch(req).then(res => {
