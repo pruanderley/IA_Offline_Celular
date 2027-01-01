@@ -1406,6 +1406,13 @@ function velocidadeDaQuant(nome){
   const q = quantDoNome(nome);
   if(!q) return null;
   if(/^(f16|bf16|f32)$/.test(q)) return { classe:'lento', rotulo:'sem quantizar \u2014 enorme e lento' };
+  // Q4_0_4_4, Q4_0_4_8 e Q4_0_8_8 sao a geracao ANTERIOR do repack: os pesos
+  // ja vinham reorganizados dentro do arquivo. Desde o build b4282 o
+  // llama.cpp nao carrega mais esses arquivos -- ele faz o repack sozinho,
+  // na carga, a partir de um Q4_0 comum. Os repositorios ainda os descrevem
+  // como 'otimizado para ARM' e eles ficam logo abaixo do Q4_0 na lista:
+  // e a troca errada mais facil de fazer nesta tela.
+  if(/^q4_0_\d+_\d+$/.test(q)) return { classe:'lento', rotulo:'formato antigo \u2014 n\u00e3o carrega mais' };
   const temRepack = REPACK.some(r => q === r || q.startsWith(r + '_'));
   if(q === 'q4_0')               return { classe:'rapido', rotulo:'r\u00e1pido nesta CPU' };
   if(temRepack && /^q8/.test(q)) return { classe:'medio',  rotulo:'r\u00e1pido, por\u00e9m pesado' };
