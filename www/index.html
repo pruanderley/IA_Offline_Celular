@@ -132,6 +132,12 @@ button.suave:disabled{ opacity:.4; }
 .dupla{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
 .espaco{ margin-top:10px; }
 
+.linha-busca{ display:flex; gap:9px; align-items:center; }
+.linha-busca input{ flex:1; min-width:0; }
+.lupa{ flex:none; width:46px; height:46px; border-radius:50%; border:none; cursor:pointer;
+  background:var(--realce); color:var(--sobre-realce); font-size:18px; line-height:1; }
+.lupa:disabled{ opacity:.45; }
+
 .abas{ display:flex; gap:8px; margin-bottom:14px; }
 .abas button{ flex:1; padding:10px 6px; border-radius:11px; cursor:pointer; font:inherit;
   font-size:.82rem; background:transparent; color:var(--fraco); border:1px solid var(--borda); }
@@ -220,21 +226,21 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <button class="acao espaco" id="bt-escolher">Escolher um arquivo do aparelho</button>
       <div class="trilho" id="trilho-import" hidden><i id="prog-import"></i></div>
       <p class="nota" id="tx-import"></p>
-      <button class="suave espaco" id="bt-procurar">Procurar modelos já importados</button>
       <div id="locais"></div>
       <p class="nota" id="aviso-locais"></p>
       <div id="permissao"></div>
-      <div id="pasta"></div>
     </section>
 
     <section class="carta">
       <p class="titulo">ENCONTRAR UM MODELO</p>
-      <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF"
-             placeholder="deepseek, qwen… ou autor/modelo" enterkeyhint="search"
-             spellcheck="false" autocapitalize="off" autocomplete="off">
+      <div class="linha-busca">
+        <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF"
+               placeholder="deepseek, qwen… ou autor/modelo" enterkeyhint="search"
+               spellcheck="false" autocapitalize="off" autocomplete="off">
+        <button class="lupa" id="bt-listar" aria-label="Procurar">🔎</button>
+      </div>
       <p class="nota">Escreva o nome de um modelo para procurar, ou autor/modelo para ir direto aos arquivos.</p>
       <div class="chips" id="sugestoes"></div>
-      <button class="suave espaco" id="bt-listar">Listar arquivos</button>
       <div id="lista"></div>
       <p class="nota" id="av-repo"></p>
     </section>
@@ -837,7 +843,10 @@ function linhaArquivo(repo, a){
    saber de antemao qual dos dois ela tem na mao seria uma exigencia tola. */
 const ehEndereco = v => /^[^\/\s]+\/[^\/\s]+$/.test(limparRepo(v));
 function rotularBusca(){
-  $('bt-listar').textContent = ehEndereco($('repo').value) ? 'Listar arquivos' : 'Procurar';
+  // A lupa nao tem onde escrever o que vai acontecer, entao quem diz e o
+  // rotulo de acessibilidade e a nota logo abaixo do campo.
+  $('bt-listar').setAttribute('aria-label',
+    ehEndereco($('repo').value) ? 'Listar arquivos deste modelo' : 'Procurar modelos');
 }
 $('repo').addEventListener('input', rotularBusca);
 $('repo').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); procurar(); } });
@@ -896,12 +905,20 @@ async function procurar(){
   if(!valor) return;
   $('lista').innerHTML=''; recado('av-repo','');
   const endereco = ehEndereco(valor);
-  await ocupado('bt-listar', endereco ? 'consultando…' : 'procurando…', async () => {
-    try{
+  const bt = $('bt-listar');
+  bt.disabled = true;
+  const t0 = Date.now();
+  const tique = setInterval(() => recado('av-repo',
+    (endereco ? 'consultando… ' : 'procurando… ') + Math.round((Date.now()-t0)/1000) + 's'), 500);
+  recado('av-repo', endereco ? 'consultando… 0s' : 'procurando… 0s');
+  try{
+    {
+      try{
       if(endereco){
         const repo = limparRepo(valor);
         const arquivos = await arquivosDoRepo(repo);
         for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
+        recado('av-repo', arquivos.length + ' arquivo(s). Toque num deles para baixar.');
         log(repo + ': ' + arquivos.length + ' arquivos .gguf');
       }else{
         const rs = await pegarJson('https://huggingface.co/api/models?search=' +
@@ -912,12 +929,13 @@ async function procurar(){
         for(const m of lista) $('lista').appendChild(blocoRepo(m.id || m.modelId, m.downloads));
         log('busca "' + valor + '": ' + lista.length + ' repositórios');
       }
-    }catch(e){
-      log('busca falhou: ' + e.message);
-      if(endereco && /não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(valor);
-      else recado('av-repo', e.message, true);
+      }catch(e){
+        log('busca falhou: ' + e.message);
+        if(endereco && /não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(valor);
+        else recado('av-repo', e.message, true);
+      }
     }
-  });
+  } finally { clearInterval(tique); bt.disabled = false; }
 }
 const listar = procurar;
 $('bt-listar').onclick = procurar;
@@ -1141,7 +1159,7 @@ const PASTAS = [
 async function procurarLocais(silencioso){
   if(!LLAMA) return;
   $('locais').innerHTML=''; recado('aviso-locais','');
-  $('pasta').innerHTML=''; $('permissao').innerHTML='';
+  $('permissao').innerHTML='';
   const vistos = new Set(); let achou = 0, veDownload = false;
   try{
     const r = await prazo(LLAMA.getAvailableModels(), 10000, 'lista do plugin');
@@ -1167,15 +1185,6 @@ async function procurarLocais(silencioso){
         }
       }catch(e){ /* pasta inacessivel e normal */ }
     }
-    try{
-      const u = await prazo(FS.getUri({ path:'', directory:'EXTERNAL' }), 6000, 'caminho da pasta');
-      const p = (u && u.uri || '').replace(/^file:\/\//,'');
-      if(p){
-        $('pasta').innerHTML = '<p class="nota">Pasta onde os modelos ficam guardados:</p>' +
-          '<code class="cam"></code>';
-        $('pasta').querySelector('.cam').textContent = p;
-      }
-    }catch(e){}
   }
   if(achou){
     recado('aviso-locais', achou + ' modelo(s) encontrado(s). Toque para carregar.');
@@ -1215,7 +1224,7 @@ function linhaLocal(caminho, nome, tam, onde){
   d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); carregarModelo(); };
   return d;
 }
-$('bt-procurar').onclick = () => ocupado('bt-procurar','procurando…', () => procurarLocais(false));
+
 
 /* ===================== importar do aparelho ===================== */
 /* Varrer pastas nao resolve: no Android moderno a leitura de Download pode
@@ -1285,6 +1294,7 @@ $('modelo-arquivo').addEventListener('change', async e => {
     try{
       const caminho = await importarModelo(f);
       marcar(null);
+      procurarLocais(true);
       usarLocal(caminho, nomePlano(f.name), f.size);
       await carregarModelo();
       recado('tx-import', '');
