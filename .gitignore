@@ -16,6 +16,23 @@
 !www/vendor/pdf.min.mjs
 !www/vendor/pdf.worker.min.mjs
 
+# A versao para o navegador do PC. O wllama.wasm tem 9,7 MB e entra no
+# repositorio de proposito: o app tem que abrir sem internet, e buscar o
+# motor num CDN na primeira vez destruiria isso.
+!pwa/
+!pwa/*.html
+!pwa/*.js
+!pwa/*.py
+!pwa/*.bat
+!pwa/*.json
+!pwa/icones/
+!pwa/icones/*.png
+!pwa/vendor/
+!pwa/vendor/*.mjs
+!pwa/vendor/wllama/
+!pwa/vendor/wllama/wllama.js
+!pwa/vendor/wllama/wllama.wasm
+
 # Os icones. O @capacitor/assets le daqui no build; o desenho que os gera
 # esta em .github/desenhar-icones.py.
 !assets/

@@ -102,6 +102,46 @@ A marca cabe dentro de 62% do lado porque o ícone adaptativo do Android só
 garante os 66% centrais: fora disso, as pernas do chip seriam cortadas em
 metade dos aparelhos.
 
+## A versão para o navegador do PC (pasta `pwa/`)
+
+O mesmo app, rodando no notebook. **Não é o mesmo motor**: o
+`llama-cpp-capacitor` é Código nativo ARM dentro do APK e não existe num
+navegador. No lugar dele entra o [wllama](https://github.com/ngxson/wllama),
+que é o próprio llama.cpp compilado para WebAssembly.
+
+Para não manter duas cópias do app, `pwa/ponte.js` **finge ser a ponte do
+Capacitor**: implementa `initContext`, `chat`, `completion`, `stopCompletion`
+e os eventos de token por cima do wllama. Assim `pwa/index.html` é quase o
+mesmo arquivo de `www/index.html` — conversa, Markdown, anexos, PDF, temas e
+a janela de contexto são o mesmo código já provado.
+
+### Por que tem um servidor junto
+
+Não adianta abrir o `index.html` com dois cliques. O WebAssembly só usa
+várias threads se o navegador liberar o `SharedArrayBuffer`, e ele só libera
+com os cabeçalhos `Cross-Origin-Opener-Policy` e
+`Cross-Origin-Embedder-Policy`. Um arquivo aberto com `file://` não tem
+cabeçalho nenhum. A diferença medida publicamente num Qwen2.5 0.5B foi de
+**0,9 contra 9,6 tokens por segundo**.
+
+É também por isso que esta versão **não** fica boa no GitHub Pages: o Pages
+não envia esses cabeçalhos, e o contorno conhecido é um service worker que
+os injeta (`coi-serviceworker`). Servindo do próprio PC, dá para mandá-los
+de verdade — mais simples e mais rápido.
+
+Rode o `pwa\iniciar.bat`. A própria tela diz, no diagnóstico dos Ajustes,
+se o isolamento pegou.
+
+### O que não atravessa
+
+A visão (o wllama carrega o projetor, mas a passagem de imagem ainda não
+está montada aqui), a varredura de `.gguf` no aparelho e o gerenciador de
+download do Android. Os modelos ficam no armazenamento do navegador, pelo
+`cacheManager` do wllama: baixou uma vez, abre offline nas próximas.
+
+E os modelos precisam ser menores — de 0,5B a 1,5B é o realista no
+navegador.
+
 ## Limites reais, medidos antes de começar
 
 | Item | Valor |

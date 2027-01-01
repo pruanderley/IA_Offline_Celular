@@ -1,0 +1,2124 @@
+<!DOCTYPE html>
+<html lang="pt-BR" data-tema="noite" data-corpo="media" data-familia="sistema">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+<title>IA Off Celular</title>
+<link rel="manifest" href="manifest.json">
+<style>
+[data-tema="noite"]{ --fundo:#0d1220; --carta:#161d2e; --borda:#273349; --letra:#e6ebf5;
+  --fraco:#8c9ab4; --realce:#4ade9f; --sobre-realce:#06251a; --bolha:#1e2942;
+  --aviso:#f6c667; --erro:#ff7a7a; --barra:#0a0f1b; }
+[data-tema="carvao"]{ --fundo:#0f0f10; --carta:#1a1a1d; --borda:#2e2e33; --letra:#ececec;
+  --fraco:#9a9aa2; --realce:#f0a500; --sobre-realce:#241700; --bolha:#232327;
+  --aviso:#f0a500; --erro:#ff8080; --barra:#0a0a0b; }
+[data-tema="terracota"]{ --fundo:#1a1513; --carta:#241c19; --borda:#3b2d27; --letra:#efe6e1;
+  --fraco:#a8958c; --realce:#d97359; --sobre-realce:#2a0f07; --bolha:#2e2420;
+  --aviso:#e0a95f; --erro:#ff8a7a; --barra:#140f0e; }
+[data-tema="papel"]{ --fundo:#f6f3ec; --carta:#ffffff; --borda:#ded8cb; --letra:#20242b;
+  --fraco:#6d6a60; --realce:#1f6f54; --sobre-realce:#ffffff; --bolha:#ebe6da;
+  --aviso:#9a6b00; --erro:#b3261e; --barra:#efeadf; }
+[data-tema="nevoa"]{ --fundo:#eef1f6; --carta:#ffffff; --borda:#d3dae6; --letra:#17202e;
+  --fraco:#5f6b7f; --realce:#3f51d9; --sobre-realce:#ffffff; --bolha:#e2e7f1;
+  --aviso:#8a5a00; --erro:#b3261e; --barra:#e4e9f2; }
+[data-corpo="pequena"]{ --base:14px; } [data-corpo="media"]{ --base:16px; } [data-corpo="grande"]{ --base:18px; }
+[data-familia="sistema"]{ --texto:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+[data-familia="mono"]{ --texto:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
+[data-familia="serif"]{ --texto:Georgia,"Noto Serif",Cambria,serif; }
+
+*{ box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html,body{ margin:0; height:100%; background:var(--fundo); overscroll-behavior:none; }
+body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:var(--letra);
+  display:flex; flex-direction:column; }
+.mono{ font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; }
+
+/* ---------- barra do topo ---------- */
+.barra{ flex:none; display:flex; align-items:center; gap:12px;
+  padding:max(env(safe-area-inset-top), 26px) 14px 10px;
+  background:var(--barra); border-bottom:1px solid var(--borda); }
+.selo{ flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+  color:var(--realce); background:color-mix(in srgb, var(--realce) 12%, transparent); }
+.selo svg{ width:21px; height:21px; }
+.marca{ flex:1; min-width:0; }
+.marca b{ display:block; font-size:1rem; font-weight:650; letter-spacing:-.01em;
+  white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.marca span{ display:flex; align-items:center; gap:7px; font-size:.73rem; color:var(--fraco);
+  font-family:ui-monospace,monospace; min-width:0; }
+/* Nome de modelo e longo. Sem isto a linha de estado quebra em duas e
+   empurra a barra do topo para baixo. */
+.marca span span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.icone{ flex:none; width:42px; height:42px; border-radius:12px; background:transparent;
+  border:1px solid var(--borda); color:var(--letra); font-size:19px; line-height:1; cursor:pointer; }
+.icone:active{ background:var(--carta); }
+.pt{ width:8px; height:8px; border-radius:50%; background:var(--fraco); flex:none; }
+.pt.ok{ background:var(--realce); } .pt.bad{ background:var(--erro); } .pt.warn{ background:var(--aviso); }
+
+/* ---------- conversa ---------- */
+#conversa{ flex:1; overflow-y:auto; overscroll-behavior:contain;
+  padding:18px 16px 10px; display:flex; flex-direction:column; gap:22px; }
+.fala{ max-width:92%; }
+.fala.eu{ align-self:flex-end; max-width:85%; background:var(--bolha);
+  border:1px solid var(--borda); border-radius:18px 18px 5px 18px; padding:11px 15px; }
+.fala.ela{ align-self:flex-start; }
+.fala .corpo{ white-space:pre-wrap; word-wrap:break-word; }
+/* O corpo formatado nao e pre-wrap: quem cuida do espaco agora sao os
+   paragrafos e as listas. */
+.fala .corpo.md{ white-space:normal; }
+.md > :first-child{ margin-top:0; } .md > :last-child{ margin-bottom:0; }
+.md p{ margin:0 0 .7em; }
+.md h2,.md h3,.md h4{ margin:1.1em 0 .45em; line-height:1.3; letter-spacing:-.01em; }
+.md h2{ font-size:1.14em; } .md h3{ font-size:1.05em; } .md h4{ font-size:1em; color:var(--fraco); }
+.md ul,.md ol{ margin:0 0 .7em; padding-left:1.35em; }
+.md li{ margin:.2em 0; }
+.md li::marker{ color:var(--realce); }
+.md strong{ font-weight:680; }
+.md s{ color:var(--fraco); }
+.md hr{ border:none; border-top:1px solid var(--borda); margin:1.1em 0; }
+.md blockquote{ margin:.6em 0; padding:.1em 0 .1em .9em;
+  border-left:2px solid var(--realce); color:var(--fraco); }
+.md code{ font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
+  font-size:.88em; padding:.12em .38em; border-radius:6px;
+  background:color-mix(in srgb, var(--realce) 13%, transparent); }
+/* ---------- bloco de codigo ---------- */
+.codigo{ margin:.7em 0; border:1px solid var(--borda); border-radius:12px; overflow:hidden;
+  background:var(--carta); }
+.codigo-topo{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:6px 8px 6px 12px; border-bottom:1px solid var(--borda);
+  font-family:ui-monospace,monospace; font-size:.68rem; color:var(--fraco);
+  letter-spacing:.06em; text-transform:lowercase; }
+.codigo-topo button{ border:1px solid var(--borda); background:transparent; color:var(--fraco);
+  font:inherit; font-size:.68rem; padding:4px 10px; border-radius:999px; cursor:pointer; }
+.codigo-topo button:active{ color:var(--realce); border-color:var(--realce); }
+.codigo pre{ margin:0; padding:11px 12px; overflow-x:auto; white-space:pre;
+  font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; font-size:.82em;
+  line-height:1.5; }
+.codigo pre::-webkit-scrollbar{ height:5px; }
+.codigo pre::-webkit-scrollbar-thumb{ background:var(--borda); border-radius:3px; }
+.fala.ela .quem{ display:flex; align-items:center; gap:7px; font-size:.66rem;
+  letter-spacing:.13em; color:var(--fraco); font-family:ui-monospace,monospace;
+  margin-bottom:7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fala.ela .quem::before{ content:''; flex:none; width:6px; height:6px; border-radius:50%;
+  background:var(--realce); }
+.fala .ritmo{ display:block; font-size:.7rem; color:var(--fraco); margin-top:8px;
+  font-family:ui-monospace,monospace; }
+.acoes{ display:none; gap:8px; margin-top:10px; }
+.fala.aberta .acoes{ display:flex; }
+.acoes button{ padding:7px 12px; border-radius:999px; border:1px solid var(--borda);
+  background:transparent; color:var(--fraco); font:inherit; font-size:.75rem; cursor:pointer; }
+.acoes button:active{ color:var(--realce); border-color:var(--realce); }
+#anexo-fora{ display:flex; flex-direction:column; gap:6px; }
+.anexo{ display:flex; align-items:center; gap:10px; margin:0 14px; padding:7px 10px;
+  border-radius:12px; border:1px solid var(--realce); font-size:.8rem;
+  background:color-mix(in srgb, var(--realce) 8%, transparent); }
+.anexo-aviso{ border-color:var(--aviso); background:transparent; }
+.anexo .mini{ flex:none; width:34px; height:34px; border-radius:8px; object-fit:cover;
+  border:1px solid var(--borda); }
+.anexo-ic{ flex:none; width:34px; height:34px; border-radius:8px; display:grid; place-items:center;
+  font-size:15px; background:color-mix(in srgb, var(--realce) 14%, transparent); }
+.anexo-tx{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.anexo-tx b{ font-weight:600; font-size:.78rem; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; }
+.anexo-tx i{ font-style:normal; font-size:.7rem; color:var(--fraco); overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.anexo-aviso .anexo-tx i{ color:var(--aviso); white-space:normal; }
+/* A velocidade da quantizacao: o numero real so aparece depois de baixar
+   1,8 GB e conversar, entao a cor tem que avisar antes disso. */
+.arq.v-lento .s{ color:var(--erro); }
+.arq.v-rapido .s{ color:var(--realce); }
+.anexo button{ flex:none; width:28px; height:28px; border-radius:50%; border:none;
+  background:transparent; color:var(--fraco); font:inherit; font-size:14px; cursor:pointer; }
+.envio .clipe{ flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--borda);
+  background:transparent; color:var(--letra); font-size:17px; cursor:pointer; }
+textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14px; border-radius:12px;
+  background:var(--fundo); color:var(--letra); border:1px solid var(--borda); font:inherit; font-size:.9rem; }
+.cursor::after{ content:'▋'; color:var(--realce); animation:pisca 1s steps(2) infinite; }
+@keyframes pisca{ 50%{ opacity:0; } }
+
+/* ---------- tela vazia ---------- */
+.vazio{ margin:auto; text-align:center; max-width:340px; padding:20px 0; }
+.vazio h2{ font-size:1.3rem; margin:0 0 8px; font-weight:650; letter-spacing:-.02em; }
+.vazio p{ color:var(--fraco); font-size:.9rem; margin:0 0 20px; }
+.ideias{ display:grid; gap:8px; }
+.ideia{ text-align:left; padding:12px 14px; border-radius:13px; border:1px solid var(--borda);
+  background:transparent; color:var(--letra); font:inherit; font-size:.88rem; cursor:pointer; }
+.ideia:active{ border-color:var(--realce); }
+
+/* ---------- envio ---------- */
+.envio{ flex:none; display:flex; gap:9px; align-items:flex-end;
+  padding:10px 14px max(env(safe-area-inset-bottom), 12px);
+  background:var(--barra); border-top:1px solid var(--borda); }
+.envio textarea{ flex:1; resize:none; max-height:140px; min-height:46px; padding:12px 14px;
+  border-radius:16px; background:var(--fundo); color:var(--letra); border:1px solid var(--borda);
+  font:inherit; font-size:.95rem; }
+.envio button{ flex:none; width:46px; height:46px; border-radius:50%; border:none; cursor:pointer;
+  background:var(--realce); color:var(--sobre-realce); font-size:17px; font-weight:700; }
+.envio button:disabled{ opacity:.35; }
+.envio button.parar{ background:var(--erro); color:#fff; }
+
+/* ---------- folha de ajustes ---------- */
+.veu{ position:fixed; inset:0; background:rgba(0,0,0,.6); opacity:0; pointer-events:none;
+  transition:opacity .2s; z-index:50; }
+.veu.aberto{ opacity:1; pointer-events:auto; }
+.folha{ position:fixed; left:0; right:0; bottom:0; top:max(env(safe-area-inset-top), 26px);
+  z-index:60; background:var(--fundo); border-top:1px solid var(--borda);
+  border-radius:20px 20px 0 0; display:flex; flex-direction:column;
+  transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1); }
+.folha.aberto{ transform:translateY(0); }
+.folha-topo{ flex:none; display:flex; align-items:center; gap:12px; padding:14px 16px 12px;
+  border-bottom:1px solid var(--borda); }
+.folha-topo b{ flex:1; font-size:1rem; }
+.folha-corpo{ flex:1; overflow-y:auto; overscroll-behavior:contain;
+  padding:16px 16px max(env(safe-area-inset-bottom), 24px); display:grid; gap:14px; }
+
+.carta{ background:var(--carta); border:1px solid var(--borda); border-radius:16px; padding:16px;
+  scroll-margin-top:20px; }
+.carta.destaque{ border-color:var(--realce); }
+.titulo{ font-size:.7rem; letter-spacing:.14em; color:var(--fraco);
+  font-family:ui-monospace,monospace; margin:0 0 12px; }
+label{ display:block; font-size:.84rem; color:var(--fraco); margin:12px 0 6px; }
+input[type=text],input[type=search],select{ width:100%; padding:12px 14px; border-radius:12px;
+  background:var(--fundo); color:var(--letra); border:1px solid var(--borda);
+  font-family:ui-monospace,monospace; font-size:.88rem; }
+select{ font-family:var(--texto); font-size:.95rem; }
+button.acao{ width:100%; padding:13px; border-radius:12px; border:none; cursor:pointer;
+  background:var(--realce); color:var(--sobre-realce); font:inherit; font-weight:650; }
+button.acao:disabled{ opacity:.4; }
+button.suave{ width:100%; padding:12px; border-radius:12px; cursor:pointer; background:transparent;
+  color:var(--letra); border:1px solid var(--borda); font:inherit; }
+button.suave:disabled{ opacity:.4; }
+.dupla{ display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+.espaco{ margin-top:10px; }
+
+.linha-busca{ display:flex; gap:9px; align-items:center; }
+.linha-busca input{ flex:1; min-width:0; }
+.lupa{ flex:none; width:46px; height:46px; border-radius:50%; border:none; cursor:pointer;
+  background:var(--realce); color:var(--sobre-realce); font-size:18px; line-height:1; }
+.lupa:disabled{ opacity:.45; }
+
+.abas{ display:flex; gap:8px; margin-bottom:14px; }
+.abas button{ flex:1; padding:10px 6px; border-radius:11px; cursor:pointer; font:inherit;
+  font-size:.82rem; background:transparent; color:var(--fraco); border:1px solid var(--borda); }
+.abas button[aria-pressed="true"]{ color:var(--realce); border-color:var(--realce); }
+.painel[hidden]{ display:none; }
+
+.arq{ display:flex; justify-content:space-between; align-items:center; gap:10px; padding:12px 14px;
+  border-radius:12px; border:1px solid var(--borda); margin-top:8px; cursor:pointer; }
+.arq .n{ font-family:ui-monospace,monospace; font-size:.78rem; word-break:break-all; }
+.arq .s{ font-size:.72rem; color:var(--fraco); white-space:nowrap; flex:none; }
+.arq.cabe .s{ color:var(--realce); } .arq.aperta .s{ color:var(--aviso); } .arq.nao .s{ color:var(--erro); }
+.arq.escolhido{ border-color:var(--realce); background:color-mix(in srgb, var(--realce) 10%, transparent); }
+.filhos{ margin-left:12px; padding-left:10px; border-left:2px solid var(--borda); }
+.filhos:empty{ display:none; }
+
+.chips{ display:flex; flex-wrap:wrap; gap:8px; margin-top:10px; }
+.chip{ padding:9px 13px; border-radius:999px; border:1px solid var(--borda); background:transparent;
+  color:var(--letra); font:inherit; font-size:.8rem; cursor:pointer; }
+.chip[aria-pressed="true"]{ border-color:var(--realce); color:var(--realce); }
+
+.trilho{ height:8px; border-radius:999px; background:var(--fundo); border:1px solid var(--borda);
+  overflow:hidden; margin:12px 0 8px; }
+.trilho i{ display:block; height:100%; width:0; background:var(--realce); transition:width .3s; }
+
+.nota{ font-size:.8rem; color:var(--fraco); margin-top:10px; }
+.nota.ruim{ color:var(--erro); } .nota.bom{ color:var(--realce); }
+.nota:empty{ display:none; }
+code.cam{ display:block; font-family:ui-monospace,monospace; font-size:.72rem; word-break:break-all;
+  background:var(--fundo); border:1px solid var(--borda); border-radius:10px; padding:10px; margin-top:8px; }
+pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
+  border:1px solid var(--borda); font-size:.74rem; white-space:pre-wrap; word-break:break-word;
+  color:var(--fraco); font-family:ui-monospace,monospace; }
+.cores{ display:flex; gap:10px; flex-wrap:wrap; }
+.cor{ width:50px; height:50px; border-radius:14px; cursor:pointer; border:2px solid var(--borda); position:relative; }
+.cor[aria-pressed="true"]{ border-color:var(--letra); }
+.cor i{ position:absolute; right:6px; bottom:6px; width:11px; height:11px; border-radius:50%; display:block; }
+
+/* ---------- tela larga ---------- */
+/* O layout nasceu para um celular. Num notebook, esticar a conversa por
+   1400 pixels faz a linha ficar longa demais para ler, e o campo de
+   escrever vira uma faixa atravessando a tela. Entao tudo ganha uma
+   largura maxima e fica centrado -- o telefone nao muda, porque abaixo de
+   820 pixels nada disto vale. */
+@media (min-width: 820px){
+  .barra{ padding:14px 22px; }
+  #conversa{ padding:26px 0 12px; }
+  #conversa > *{ width:min(760px, 100%); margin-left:auto; margin-right:auto; }
+  .fala{ max-width:100%; }
+  .fala.eu{ max-width:72%; align-self:flex-end; margin-right:max(0px, calc((100% - 760px) / 2)); }
+  .envio{ width:min(760px, 100%); margin:0 auto; }
+  #anexo-fora{ width:min(760px, 100%); margin:0 auto; }
+  .anexo{ margin-left:0; margin-right:0; }
+  .folha{ max-width:520px; margin-left:auto; }
+}
+</style>
+</head>
+<body>
+
+<header class="barra">
+  <div class="selo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5.5" y="5.5" width="13" height="13" rx="3.6"/>
+      <path d="M9.4 2.6v2.9M12 2.6v2.9M14.6 2.6v2.9M9.4 18.5v2.9M12 18.5v2.9M14.6 18.5v2.9
+               M2.6 9.4h2.9M2.6 12h2.9M2.6 14.6h2.9M18.5 9.4h2.9M18.5 12h2.9M18.5 14.6h2.9"/>
+      <path d="M9 9.6h6a1.2 1.2 0 0 1 1.2 1.2v2.1A1.2 1.2 0 0 1 15 14.1h-3.6l-1.9 1.6v-1.6H9
+               a1.2 1.2 0 0 1-1.2-1.2v-2.1A1.2 1.2 0 0 1 9 9.6z" fill="currentColor" stroke="none"/>
+    </svg>
+  </div>
+  <div class="marca">
+    <b id="nome-modelo">IA Off Celular</b>
+    <span><i class="pt" id="pt-estado"></i><span id="tx-estado">nenhum modelo carregado</span></span>
+  </div>
+  <button class="icone" id="bt-novo" aria-label="Nova conversa">✛</button>
+  <button class="icone" id="bt-menu" aria-label="Ajustes">⋮</button>
+</header>
+
+<main id="conversa"></main>
+
+<div id="anexo-fora"></div>
+<div class="envio">
+  <button class="clipe" id="bt-anexar" aria-label="Anexar arquivo">📎</button>
+  <textarea id="entrada" rows="1" placeholder="Escreva aqui…" enterkeyhint="enter"></textarea>
+  <button id="bt-enviar" aria-label="Enviar">↑</button>
+</div>
+<input type="file" id="arquivo" multiple hidden
+  accept=".txt,.md,.markdown,.json,.jsonl,.csv,.tsv,.log,.html,.htm,.xml,.srt,.vtt,.ini,.cfg,.conf,.yml,.yaml,.sql,.js,.ts,.py,.c,.h,.cpp,.java,.kt,.sh,.bat,.gradle,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,text/*,application/pdf,image/*">
+<input type="file" id="modelo-arquivo" accept=".gguf,application/octet-stream" hidden>
+<input type="file" id="projetor-arquivo" accept=".gguf,application/octet-stream" hidden>
+
+<div class="veu" id="veu"></div>
+<section class="folha" id="menu" role="dialog" aria-label="Ajustes">
+  <div class="folha-topo">
+    <b>Ajustes</b>
+    <button class="icone" id="bt-fechar" aria-label="Fechar">✕</button>
+  </div>
+  <div class="folha-corpo">
+
+    <section class="carta" id="cartao-modelo">
+      <p class="titulo">MODELO</p>
+      <div id="estado-modelo" class="nota">Nenhum modelo carregado.</div>
+      <label for="ctx">Contexto</label>
+      <select id="ctx"><option value="1024">1024</option><option value="2048" selected>2048</option><option value="4096">4096</option></select>
+      <label for="thr">Threads</label>
+      <select id="thr"></select>
+      <div class="dupla espaco">
+        <button class="acao" id="bt-carregar" disabled>Carregar</button>
+        <button class="suave" id="bt-descarregar" disabled>Descarregar</button>
+      </div>
+      <pre id="info">—</pre>
+    </section>
+
+    <section class="carta" id="cartao-locais">
+      <p class="titulo">JÁ NO APARELHO</p>
+      <p class="nota">Toque num modelo para carregá-lo na hora.</p>
+      <button class="acao espaco" id="bt-escolher">Escolher um arquivo do aparelho</button>
+      <div class="trilho" id="trilho-import" hidden><i id="prog-import"></i></div>
+      <p class="nota" id="tx-import"></p>
+      <div id="locais"></div>
+      <p class="nota" id="aviso-locais"></p>
+      <div id="permissao"></div>
+    </section>
+
+    <section class="carta">
+      <p class="titulo">ENCONTRAR UM MODELO</p>
+      <div class="linha-busca">
+        <input type="text" id="repo" value="bartowski/gemma-2-2b-it-GGUF"
+               placeholder="deepseek, qwen… ou autor/modelo" enterkeyhint="search"
+               spellcheck="false" autocapitalize="off" autocomplete="off">
+        <button class="lupa" id="bt-listar" aria-label="Procurar">🔎</button>
+      </div>
+      <p class="nota">Escreva o nome de um modelo para procurar, ou autor/modelo para ir direto aos arquivos.</p>
+      <div class="chips" id="sugestoes"></div>
+      <div id="lista"></div>
+      <p class="nota" id="av-repo"></p>
+    </section>
+
+    <section class="carta" id="cartao-baixar">
+      <p class="titulo">BAIXAR</p>
+      <div id="escolhido" class="nota">Nenhum arquivo escolhido ainda.</div>
+      <div class="trilho"><i id="prog"></i></div>
+      <div class="nota" id="tx-prog">—</div>
+      <div class="dupla espaco">
+        <button class="acao" id="bt-baixar" disabled>Baixar</button>
+        <button class="suave" id="bt-cancelar" disabled>Cancelar</button>
+      </div>
+
+    </section>
+
+    <section class="carta">
+      <p class="titulo">CONVERSA</p>
+      <label for="sistema">Como a IA deve se comportar</label>
+      <textarea id="sistema"></textarea>
+      <label for="criatividade">Criatividade</label>
+      <select id="criatividade">
+        <option value="0.2">Baixa — respostas mais firmes</option>
+        <option value="0.7" selected>Média</option>
+        <option value="1.0">Alta — mais variada</option>
+      </select>
+      <label for="limite">Tamanho máximo da resposta</label>
+      <select id="limite">
+        <option value="200">Curta</option>
+        <option value="512" selected>Média</option>
+        <option value="1024">Longa</option>
+      </select>
+      <p class="nota">A resposta termina sozinha quando o modelo conclui; este é só o teto.</p>
+    </section>
+
+    <section class="carta" id="cartao-visao">
+      <p class="titulo">VISÃO</p>
+      <div id="estado-visao" class="nota">Desligada — o app só lê texto.</div>
+      <p class="nota">Para a IA enxergar imagem não basta o modelo: ele precisa ser
+        um modelo de visão e vir acompanhado do <b>projetor</b>, um segundo arquivo
+        cujo nome começa com <code>mmproj</code>. Os dois ficam no mesmo repositório
+        do Hugging Face.</p>
+      <div class="dupla espaco">
+        <button class="acao" id="bt-visao">Escolher o projetor</button>
+        <button class="suave" id="bt-sem-visao" disabled>Desligar</button>
+      </div>
+      <p class="nota" id="av-visao"></p>
+    </section>
+
+    <section class="carta">
+      <p class="titulo">APARÊNCIA</p>
+      <label>Cores</label><div class="cores" id="temas"></div>
+      <label>Tamanho do texto</label><div class="chips" id="corpos"></div>
+      <label>Letra</label><div class="chips" id="familias"></div>
+    </section>
+
+    <section class="carta">
+      <p class="titulo">DIAGNÓSTICO</p>
+      <button class="suave" id="bt-rede">Testar a rede</button>
+      <button class="suave espaco" id="bt-threads">Medir a melhor quantidade de threads</button>
+      <p class="nota">Precisa de um modelo carregado. Testa 2, 4, 6 e 8, e deixa o melhor escolhido.</p>
+      <button class="suave espaco" id="bt-limpar">Limpar a conversa</button>
+      <pre id="log" style="max-height:200px; overflow:auto">—</pre>
+      <button class="suave espaco" id="bt-copiar">Copiar registro</button>
+    </section>
+
+  </div>
+</section>
+
+<script src="ponte.js"></script>
+<script>
+/* ===========================================================================
+   IA Off Celular — conversa com um modelo que roda dentro do aparelho.
+
+   A tela principal e a conversa. Todo o resto — achar, baixar, carregar,
+   aparencia, diagnostico — mora na folha de ajustes. Fechou a folha, sobra
+   so o que importa no dia a dia.
+   =========================================================================== */
+const $ = id => document.getElementById(id);
+const LINHAS = [];
+function log(t){
+  LINHAS.push(new Date().toTimeString().slice(0,8) + '  ' + t);
+  if(LINHAS.length > 400) LINHAS.shift();
+  $('log').textContent = LINHAS.join('\n');
+  $('log').scrollTop = $('log').scrollHeight;
+}
+const mb = b => (b/1048576).toFixed(0) + ' MB';
+const gb = b => (b/1073741824).toFixed(2) + ' GB';
+/* navigator.clipboard exige contexto seguro e pode simplesmente nao estar la.
+   O truque da area de texto escondida e feio, mas funciona em todo lugar. */
+async function copiar2(txt){
+  try{ await navigator.clipboard.writeText(txt); return true; }catch(e){}
+  try{
+    const a = document.createElement('textarea');
+    a.value = txt; a.style.position='fixed'; a.style.opacity='0';
+    document.body.appendChild(a); a.select();
+    const deu = document.execCommand('copy');
+    document.body.removeChild(a);
+    return deu;
+  }catch(e){ return false; }
+}
+const guardar = (k,v) => { try{ localStorage.setItem(k,v); }catch(e){} };
+const ler = (k,p) => { try{ return localStorage.getItem(k) || p; }catch(e){ return p; } };
+function recado(onde, texto, ruim){
+  const e = $(onde); e.textContent = texto || '';
+  e.className = 'nota' + (ruim ? ' ruim' : '');
+}
+function prazo(promessa, ms, nome){
+  let t;
+  const corte = new Promise((_, rej) => {
+    t = setTimeout(() => rej(new Error(nome + ' não respondeu em ' + Math.round(ms/1000) + 's')), ms);
+  });
+  return Promise.race([ Promise.resolve(promessa), corte ]).finally(() => clearTimeout(t));
+}
+async function ocupado(btId, rotulo, tarefa){
+  const b = $(btId), antes = b.textContent, t0 = Date.now();
+  b.disabled = true;
+  const tique = setInterval(() => { b.textContent = rotulo + ' ' + Math.round((Date.now()-t0)/1000) + 's'; }, 500);
+  b.textContent = rotulo + ' 0s';
+  try{ return await tarefa(); }
+  finally{ clearInterval(tique); b.disabled = false; b.textContent = antes; }
+}
+
+let LLAMA=null, HTTP=null, FS=null, TEM_HTTP=false, TEM_FS=false;
+let ESCOLHIDO=null, CAMINHO=null, CTXID=null, GERANDO=false;
+let CANCELADO=false;
+/* Varios anexos de uma vez. Cada um e { nome, tipo, bytes } mais:
+     texto  -> conteudo (string ja extraida)
+     imagem -> caminho (arquivo no disco, que e o que o media_paths exige)
+   Imagem nao vira texto: ela vai pelo caminho, e so funciona com um modelo
+   de visao carregado junto com o seu projetor (mmproj). */
+const ANEXOS = [];
+let MMPROJ = null, VISAO = false;
+const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em português do Brasil, ' +
+  'de forma clara e direta. Não repita a pergunta.';
+/* Sem isto o modelo ia ate o teto de tokens em TODA resposta: oito palavras
+   custavam o mesmo que uma pagina. Cada familia marca o fim do turno de um
+   jeito; listar todas e mais barato do que acertar a do modelo da vez. */
+const PARADAS = ['<end_of_turn>','<|im_end|>','<|eot_id|>','<|end|>','</s>',
+                 '<|endoftext|>','<start_of_turn>','\nUsuário:','\nUser:'];
+let NOME_CARREGADO = '', MODO_CTX = '';
+const ID_CONTEXTO = 1;
+const MENSAGENS = [];
+
+function estadoTopo(classe, txt){
+  $('pt-estado').className = 'pt ' + classe;
+  $('tx-estado').textContent = txt;
+}
+
+/* ===================== aparência ===================== */
+const TEMAS = [
+  { id:'noite', nome:'Noite', fundo:'#0d1220', realce:'#4ade9f' },
+  { id:'carvao', nome:'Carvão', fundo:'#0f0f10', realce:'#f0a500' },
+  { id:'terracota', nome:'Terracota', fundo:'#1a1513', realce:'#d97359' },
+  { id:'papel', nome:'Papel', fundo:'#f6f3ec', realce:'#1f6f54' },
+  { id:'nevoa', nome:'Névoa', fundo:'#eef1f6', realce:'#3f51d9' }
+];
+const CORPOS=[['pequena','Pequeno'],['media','Médio'],['grande','Grande']];
+const FAMILIAS=[['sistema','Sistema'],['mono','Monoespaçada'],['serif','Serifada']];
+function pintarOpcoes(){
+  const alvo = document.documentElement;
+  const cx = $('temas'); cx.innerHTML='';
+  for(const t of TEMAS){
+    const b=document.createElement('button');
+    b.className='cor'; b.type='button'; b.title=t.nome; b.setAttribute('aria-label',t.nome);
+    b.style.background=t.fundo; b.innerHTML='<i></i>';
+    b.querySelector('i').style.background=t.realce;
+    b.setAttribute('aria-pressed', String(alvo.dataset.tema===t.id));
+    b.onclick=()=>{ alvo.dataset.tema=t.id; guardar('tema',t.id); pintarOpcoes(); };
+    cx.appendChild(b);
+  }
+  const faz=(caixa,pares,chave,prop)=>{
+    const c=$(caixa); c.innerHTML='';
+    for(const [id,nome] of pares){
+      const b=document.createElement('button');
+      b.className='chip'; b.type='button'; b.textContent=nome;
+      b.setAttribute('aria-pressed', String(alvo.dataset[prop]===id));
+      b.onclick=()=>{ alvo.dataset[prop]=id; guardar(chave,id); pintarOpcoes(); };
+      c.appendChild(b);
+    }
+  };
+  faz('corpos',CORPOS,'corpo','corpo'); faz('familias',FAMILIAS,'familia','familia');
+}
+function abrirMenu(a){ $('menu').classList.toggle('aberto',a); $('veu').classList.toggle('aberto',a); }
+$('bt-menu').onclick=()=>abrirMenu(true);
+$('bt-fechar').onclick=()=>abrirMenu(false);
+$('veu').onclick=()=>abrirMenu(false);
+
+const SUGESTOES=[
+  ['bartowski/Llama-3.2-1B-Instruct-GGUF','Llama 1B'],
+  ['bartowski/Qwen2.5-1.5B-Instruct-GGUF','Qwen 1.5B'],
+  ['bartowski/gemma-2-2b-it-GGUF','Gemma 2B'],
+  ['bartowski/Llama-3.2-3B-Instruct-GGUF','Llama 3B'],
+  ['bartowski/Qwen2.5-3B-Instruct-GGUF','Qwen 3B'],
+  ['bartowski/Phi-3.5-mini-instruct-GGUF','Phi 3.5 mini']
+];
+function pintarSugestoes(){
+  const c=$('sugestoes'); c.innerHTML='';
+  for(const [repo,nome] of SUGESTOES){
+    const b=document.createElement('button');
+    b.className='chip'; b.type='button'; b.textContent=nome;
+    b.onclick=()=>{ $('repo').value=repo; rotularBusca(); procurar(); };
+    c.appendChild(b);
+  }
+}
+
+/* ===================== rede ===================== */
+/* Medido no aparelho: a rota nativa estourava 9s a cada consulta, enquanto o
+   fetch do WebView respondia em menos de um segundo. Entao o WebView vem
+   primeiro, e o nativo fica de reserva — ele ainda serve, porque nao passa
+   por CORS se um dia o WebView esbarrar nisso. */
+async function pegarJson(url){
+  const rotas = [['do WebView', async ()=>{
+    const r = await prazo(fetch(url), 12000, 'fetch');
+    if(!r.ok) throw new Error('HTTP ' + r.status);
+    return await r.json();
+  }]];
+  if(TEM_HTTP) rotas.push(['nativa', async ()=>{
+    const r = await prazo(HTTP.get({ url }), 12000, 'rede nativa');
+    if(r.status < 200 || r.status >= 300) throw new Error('HTTP ' + r.status);
+    return typeof r.data === 'string' ? JSON.parse(r.data) : r.data;
+  }]);
+  let ultimo;
+  for(const [nome,ir] of rotas){
+    const t0 = Date.now();
+    try{ const d = await ir(); log('rede ' + nome + ': ok em ' + (Date.now()-t0) + 'ms'); return d; }
+    catch(e){ ultimo = e; log('rede ' + nome + ' falhou em ' + (Date.now()-t0) + 'ms: ' + e.message); }
+  }
+  throw ultimo || new Error('sem rota de rede');
+}
+
+async function testarRede(){
+  const u = 'https://huggingface.co/api/models?search=llama&limit=1';
+  log('--- teste de rede ---');
+  if(TEM_HTTP){
+    const t0=Date.now();
+    try{ const r = await prazo(HTTP.get({ url:u }), 12000, 'rede nativa');
+      log('nativa: HTTP ' + r.status + ' em ' + (Date.now()-t0) + 'ms'); }
+    catch(e){ log('nativa: ' + e.message + ' (' + (Date.now()-t0) + 'ms)'); }
+  }else log('nativa: plugin não registrado');
+  const t1=Date.now();
+  try{ const r = await fetch(u); log('WebView: HTTP ' + r.status + ' em ' + (Date.now()-t1) + 'ms'); }
+  catch(e){ log('WebView: ' + e.message + ' (' + (Date.now()-t1) + 'ms)'); }
+  log('--- fim do teste ---');
+}
+$('bt-rede').onclick = () => ocupado('bt-rede','medindo…', testarRede);
+
+/* Qual numero de threads rende mais depende do chip, e supor custa caro.
+   Esta medicao gera o mesmo texto curto com 2, 4, 6 e 8 threads e diz qual
+   venceu — com o modelo ja carregado, leva poucos segundos. */
+async function medirThreads(){
+  if(CTXID === null || !CAMINHO){ log('carregue um modelo antes de medir'); return; }
+  const nucleos = navigator.hardwareConcurrency || 4;
+  const tentar = [2,4,6,8].filter(n => n <= nucleos);
+  const ctx = Number($('ctx').value);
+  let melhor = null;
+  log('--- medindo threads ---');
+  for(const n of tentar){
+    try{
+      await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
+      // Os mesmos parametros do uso normal: medir com outros daria um numero
+      // que nao se repete depois.
+      await abrirContexto(n, ctx);
+      await LLAMA.completion({ contextId: ID_CONTEXTO, params:{ prompt:'oi', n_predict:1, temperature:0 } });
+      const t0 = Date.now();
+      const r = await LLAMA.completion({ contextId: ID_CONTEXTO,
+        params:{ prompt:'Conte de um a vinte.', n_predict:40, temperature:0 } });
+      const seg = (Date.now()-t0)/1000;
+      const toks = r.tokens_predicted || 0;
+      const taxa = toks/seg;
+      log(n + ' threads: ' + taxa.toFixed(1) + ' tok/s (' + toks + ' em ' + seg.toFixed(1) + 's)');
+      if(!melhor || taxa > melhor.taxa) melhor = { n, taxa };
+    }catch(e){ log(n + ' threads: falhou (' + e.message + ')'); }
+  }
+  if(melhor){
+    $('thr').value = String(melhor.n); guardar('threads', String(melhor.n));
+    log('melhor: ' + melhor.n + ' threads, ' + melhor.taxa.toFixed(1) + ' tok/s — já deixei escolhido');
+    estadoTopo('ok','pronto · ' + melhor.n + ' threads');
+    await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
+    await abrirContexto(melhor.n, ctx);
+  }
+  log('--- fim da medição ---');
+}
+$('bt-threads').onclick = () => ocupado('bt-threads','medindo…', medirThreads);
+
+const limparRepo = r => String(r||'').trim().replace(/^\/+|\/+$/g,'');
+async function arquivosDoRepo(repo){
+  const r = limparRepo(repo);
+  if(!/^[^\/\s]+\/[^\/\s]+$/.test(r)) throw new Error('nome deve ser autor/modelo');
+  try{
+    const itens = await pegarJson('https://huggingface.co/api/models/' + r + '/tree/main');
+    const g = (Array.isArray(itens)?itens:[])
+      .filter(i => /\.gguf$/i.test(i.path||'')).map(i => ({ nome:i.path, tam:i.size||0 }));
+    if(g.length) return g.sort((a,b)=>a.tam-b.tam);
+    throw new Error('sem .gguf na árvore');
+  }catch(e){
+    log('árvore falhou (' + e.message + ') — tentando a ficha do modelo');
+    const info = await pegarJson('https://huggingface.co/api/models/' + r);
+    const g = ((info && info.siblings) || [])
+      .filter(s => /\.gguf$/i.test(s.rfilename||'')).map(s => ({ nome:s.rfilename, tam:0 }));
+    if(!g.length) throw new Error('este repositório não tem arquivo .gguf — ' +
+      'procure a versão GGUF dele (costuma ter GGUF no nome)');
+    return g;
+  }
+}
+const urlDoArquivo = (repo, nome) =>
+  'https://huggingface.co/' + limparRepo(repo) + '/resolve/main/' + encodeURI(nome);
+
+/* ===================== conversa ===================== */
+function pintarVazio(){
+  $('conversa').innerHTML = '';
+  const d = document.createElement('div');
+  d.className = 'vazio';
+  const pronto = CTXID !== null;
+  d.innerHTML = '<h2></h2><p></p><div class="ideias"></div>';
+  d.querySelector('h2').textContent = pronto ? 'Pode perguntar' : 'Nenhum modelo carregado';
+  d.querySelector('p').textContent = pronto
+    ? 'Tudo acontece dentro do aparelho. Pode desligar a internet.'
+    : 'Abra os ajustes no ⋮ e escolha um modelo para baixar ou carregar.';
+  const ideias = pronto
+    ? ['Explique a parábola do semeador em palavras simples',
+       'Escreva um convite curto para o culto de domingo',
+       'Quem foi o rei Davi?']
+    : [];
+  const cx = d.querySelector('.ideias');
+  for(const i of ideias){
+    const b = document.createElement('button');
+    b.className='ideia'; b.type='button'; b.textContent=i;
+    b.onclick = () => { $('entrada').value = i; enviar(); };
+    cx.appendChild(b);
+  }
+  if(!pronto){
+    const b = document.createElement('button');
+    b.className='ideia'; b.type='button'; b.textContent='Abrir os ajustes';
+    b.onclick = () => abrirMenu(true);
+    cx.appendChild(b);
+  }
+  $('conversa').appendChild(d);
+}
+/* ===================== Markdown =====================
+
+   A IA responde em Markdown: negrito, listas, blocos de codigo. Ate aqui o
+   app mostrava os sinais crus -- "**importante**" aparecia com os
+   asteriscos. Isso faz uma ferramenta boa parecer um terminal.
+
+   Escrito a mao, sem biblioteca, por um motivo de seguranca: este
+   renderizador NUNCA usa innerHTML. Ele cria no e no, e todo texto entra
+   por textContent. Nao ha por onde um modelo -- ou um PDF anexado, ou o
+   nome de um repositorio do Hugging Face -- injetar HTML na tela. Uma
+   biblioteca traria o innerHTML de volta junto com um sanitizador para
+   consertar depois; nao precisar de sanitizador e melhor do que ter um.
+
+   Cobre o que um modelo de chat realmente usa. O resto fica como texto, que
+   e o jeito certo de errar. */
+
+function inline(texto, destino){
+  // `codigo`, **negrito**, *italico*, ~~riscado~~. A ordem importa: o
+  // codigo vem primeiro porque dentro dele nada mais vale.
+  const regra = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\n]+\*)|(~~[^~\n]+~~)/;
+  let resto = texto;
+  while(resto){
+    const m = regra.exec(resto);
+    if(!m){ destino.appendChild(document.createTextNode(resto)); break; }
+    if(m.index) destino.appendChild(document.createTextNode(resto.slice(0, m.index)));
+    const bruto = m[0];
+    let el, miolo;
+    if(bruto[0] === '`'){ el = document.createElement('code'); miolo = bruto.slice(1,-1); }
+    else if(bruto.startsWith('**') || bruto.startsWith('__')){ el = document.createElement('strong'); miolo = bruto.slice(2,-2); }
+    else if(bruto.startsWith('~~')){ el = document.createElement('s'); miolo = bruto.slice(2,-2); }
+    else { el = document.createElement('em'); miolo = bruto.slice(1,-1); }
+    if(el.tagName === 'CODE') el.textContent = miolo; else inline(miolo, el);
+    destino.appendChild(el);
+    resto = resto.slice(m.index + bruto.length);
+  }
+}
+
+function blocoCodigo(linhas, lingua){
+  const env = document.createElement('div');
+  env.className = 'codigo';
+  const topo = document.createElement('div');
+  topo.className = 'codigo-topo';
+  const nome = document.createElement('span');
+  nome.textContent = lingua || 'codigo';
+  const bt = document.createElement('button');
+  bt.type = 'button'; bt.textContent = 'copiar';
+  const pre = document.createElement('pre');
+  pre.textContent = linhas.join('\n');
+  bt.onclick = async ev => {
+    ev.stopPropagation();
+    bt.textContent = (await copiar2(pre.textContent)) ? 'copiado' : 'nao deu';
+    setTimeout(() => bt.textContent = 'copiar', 1500);
+  };
+  topo.appendChild(nome); topo.appendChild(bt);
+  env.appendChild(topo); env.appendChild(pre);
+  return env;
+}
+
+function marcar_md(texto, destino){
+  destino.textContent = '';
+  const linhas = String(texto || '').split('\n');
+  let i = 0;
+  let paragrafo = null;
+  const fecharParagrafo = () => { paragrafo = null; };
+
+  while(i < linhas.length){
+    const l = linhas[i];
+
+    // bloco de codigo cercado
+    const cerca = /^\s*```+\s*(\S*)\s*$/.exec(l);
+    if(cerca){
+      fecharParagrafo();
+      const lingua = cerca[1] || '';
+      const dentro = [];
+      i++;
+      while(i < linhas.length && !/^\s*```+\s*$/.test(linhas[i])){ dentro.push(linhas[i]); i++; }
+      i++; // a cerca de fechamento
+      destino.appendChild(blocoCodigo(dentro, lingua));
+      continue;
+    }
+
+    // linha horizontal
+    if(/^\s*([-*_])\s*(\1\s*){2,}$/.test(l)){
+      fecharParagrafo();
+      destino.appendChild(document.createElement('hr'));
+      i++; continue;
+    }
+
+    // titulo
+    const tit = /^(#{1,6})\s+(.*)$/.exec(l);
+    if(tit){
+      fecharParagrafo();
+      const h = document.createElement('h' + Math.min(4, tit[1].length + 1));
+      inline(tit[2], h); destino.appendChild(h);
+      i++; continue;
+    }
+
+    // citacao
+    if(/^\s*>\s?/.test(l)){
+      fecharParagrafo();
+      const cit = document.createElement('blockquote');
+      const dentro = [];
+      while(i < linhas.length && /^\s*>\s?/.test(linhas[i])){ dentro.push(linhas[i].replace(/^\s*>\s?/,'')); i++; }
+      marcar_md(dentro.join('\n'), cit);
+      destino.appendChild(cit);
+      continue;
+    }
+
+    // listas
+    const item = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(l);
+    if(item){
+      fecharParagrafo();
+      const ordenada = /\d/.test(item[1]);
+      const lista = document.createElement(ordenada ? 'ol' : 'ul');
+      while(i < linhas.length){
+        const it = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(linhas[i]);
+        if(!it || (/\d/.test(it[1]) !== ordenada)) break;
+        const li = document.createElement('li');
+        inline(it[2], li);
+        i++;
+        // continuacao recuada da mesma linha de lista
+        while(i < linhas.length && /^\s{2,}\S/.test(linhas[i]) &&
+              !/^\s*([-*+]|\d{1,3}[.)])\s+/.test(linhas[i])){
+          li.appendChild(document.createTextNode(' '));
+          inline(linhas[i].trim(), li);
+          i++;
+        }
+        lista.appendChild(li);
+      }
+      destino.appendChild(lista);
+      continue;
+    }
+
+    // linha em branco
+    if(!l.trim()){ fecharParagrafo(); i++; continue; }
+
+    // paragrafo
+    if(!paragrafo){
+      paragrafo = document.createElement('p');
+      destino.appendChild(paragrafo);
+    }else{
+      paragrafo.appendChild(document.createElement('br'));
+    }
+    inline(l, paragrafo);
+    i++;
+  }
+}
+
+function bolha(papel, texto){
+  const d = document.createElement('div');
+  d.className = 'fala ' + (papel === 'user' ? 'eu' : 'ela');
+  if(papel !== 'user'){
+    const q = document.createElement('span');
+    q.className='quem'; q.textContent = (NOME_CARREGADO || 'IA').toUpperCase();
+    d.appendChild(q);
+  }
+  const c = document.createElement('div');
+  c.className = 'corpo' + (papel === 'user' ? '' : ' md');
+  // O texto cru fica guardado: o Copiar tem que devolver o Markdown que a
+  // IA escreveu, e nao a versao ja formatada, que perde a estrutura ao
+  // colar noutro lugar.
+  d.dataset.bruto = texto || '';
+  if(papel === 'user') c.textContent = texto || '';
+  else marcar_md(texto || '', c);
+  d.appendChild(c);
+
+  // Copiar e excluir ficam escondidos ate o toque: numa conversa, botoes
+  // permanentes em cada fala poluem mais do que ajudam.
+  const acoes = document.createElement('div');
+  acoes.className = 'acoes';
+  const copiar = document.createElement('button');
+  copiar.type='button'; copiar.textContent='Copiar';
+  copiar.onclick = async ev => {
+    ev.stopPropagation();
+    copiar.textContent = (await copiar2(d.dataset.bruto || c.textContent)) ? 'copiado' : 'não deu';
+    setTimeout(()=>copiar.textContent='Copiar', 1500);
+  };
+  const excluir = document.createElement('button');
+  excluir.type='button'; excluir.textContent='Excluir';
+  excluir.onclick = ev => {
+    ev.stopPropagation();
+    const i = Number(d.dataset.indice);
+    // Tirar uma mensagem do meio quebra o prefixo de qualquer jeito, entao
+    // nao ha cache a preservar: o corte volta ao comeco.
+    if(!Number.isNaN(i) && MENSAGENS[i]){ MENSAGENS.splice(i, 1); CORTE = 0; }
+    d.remove(); reindexar(); guardarConversa();
+    if(!MENSAGENS.length) pintarVazio();
+  };
+  acoes.appendChild(copiar); acoes.appendChild(excluir);
+  d.appendChild(acoes);
+  d.onclick = () => {
+    const estava = d.classList.contains('aberta');
+    for(const o of $('conversa').querySelectorAll('.fala.aberta')) o.classList.remove('aberta');
+    if(!estava) d.classList.add('aberta');
+  };
+
+  $('conversa').appendChild(d);
+  return d;
+}
+function reindexar(){
+  const falas = $('conversa').querySelectorAll('.fala');
+  falas.forEach((f, i) => { f.dataset.indice = i; });
+}
+/* A conversa sobrevive a fechar o app: perder o fio por trocar de tela e
+   irritante, e guardar texto no aparelho nao custa nada. */
+function guardarConversa(){
+  try{ localStorage.setItem('conversa', JSON.stringify(MENSAGENS.slice(-40))); }catch(e){}
+}
+function recuperarConversa(){
+  let velhas = [];
+  try{ velhas = JSON.parse(localStorage.getItem('conversa') || '[]'); }catch(e){}
+  if(!Array.isArray(velhas) || !velhas.length) return false;
+  $('conversa').innerHTML = '';
+  for(const m of velhas){
+    MENSAGENS.push(m);
+    const d = bolha(m.role, m.content);
+    if(m.role !== 'user' && m.ritmo){
+      const r = document.createElement('span');
+      r.className='ritmo'; r.textContent = m.ritmo;
+      d.insertBefore(r, d.querySelector('.acoes'));
+    }
+  }
+  reindexar(); aoFim();
+  return true;
+}
+const aoFim = () => { $('conversa').scrollTop = $('conversa').scrollHeight; };
+
+function ajustarAltura(){
+  const t = $('entrada');
+  t.style.height='auto';
+  t.style.height = Math.min(140, t.scrollHeight) + 'px';
+}
+$('entrada').addEventListener('input', ajustarAltura);
+/* O Enter do teclado quebra a linha; quem envia e o botao azul.
+   Era o contrario, e num celular isso custa caro: a tecla de enviar fica
+   colada na de espaco, e um toque torto despachava a mensagem pela metade.
+   Escrever dois paragrafos era impossivel.
+   O enterkeyhint do textarea tambem mudou de 'send' para 'enter', senao o
+   Android continuaria desenhando uma seta de enviar numa tecla que agora
+   quebra linha. */
+
+/* ===================== a janela da conversa =====================
+
+   Aqui estava o motivo de "bom dia" custar caro.
+
+   O plugin guarda o cache da atencao e so reprocessa o que mudou no COMECO
+   do prompt — e o  common_part()  da linha 178 do cap-completion.cpp. Com o
+   comeco intacto, uma mensagem curta custa os tokens dela e mais nada.
+
+   O codigo mandava  slice(-8) : uma janela deslizante. Parece barato e e o
+   contrario. Na nona mensagem a primeira sai da janela, o comeco do prompt
+   muda, e o cache inteiro vira lixo: a conversa toda e reprocessada. Na
+   decima, de novo. A partir dali TODA mensagem custa como se fosse a
+   primeira, por mais curta que seja.
+
+   Agora o corte so anda para a frente, e quando anda, anda de uma vez:
+   descarta metade do historico em vez de uma mensagem. O reprocessamento
+   passa a ser ocasional, em vez de constante. */
+let CORTE = 0;
+function janelaDeMensagens(){
+  const uteis = MENSAGENS.filter(m => m.content);
+  // O limite do contexto e em tokens, e contar token aqui exigiria chamar o
+  // nativo a cada letra. Tres caracteres por token erra para o lado seguro
+  // em portugues.
+  const reserva = Number($('limite').value) + 400;   // resposta + molde + sistema
+  const cabe = Math.max(512, Number($('ctx').value) - reserva) * 3;
+  if(CORTE > uteis.length) CORTE = 0;
+  const soma = de => uteis.slice(de).reduce((t,m) => t + m.content.length, 0);
+  let tamanho = soma(CORTE);
+  while(tamanho > cabe && CORTE < uteis.length - 1){
+    CORTE = Math.min(CORTE + Math.max(1, Math.ceil((uteis.length - CORTE) / 2)),
+                     uteis.length - 1);
+    tamanho = soma(CORTE);
+    log('hist\u00f3rico cortado: come\u00e7ando da mensagem ' + (CORTE+1) + ' de ' + uteis.length);
+  }
+  return uteis.slice(CORTE);
+}
+
+async function enviar(){
+  if(GERANDO){ parar(); return; }
+  let texto = $('entrada').value.trim();
+  const uteis = ANEXOS.filter(a => a.tipo !== 'aviso');
+  if(!texto && !uteis.length) return;
+  if(CTXID === null){ abrirMenu(true); return; }
+
+  let mostrar = texto;
+  let imagens = [];
+  if(uteis.length){
+    const textos = uteis.filter(a => a.tipo === 'texto');
+    imagens      = uteis.filter(a => a.tipo === 'imagem').map(a => a.caminho);
+    mostrar = (texto ? texto + '\n\n' : '') +
+              uteis.map(a => (a.tipo === 'imagem' ? '🖼 ' : '📎 ') + a.nome).join('\n');
+    if(textos.length){
+      // Cada arquivo fica delimitado e nomeado: sem isso a IA mistura dois
+      // documentos num so e responde sobre uma colagem que nao existe.
+      const blocos = textos.map(a =>
+        '=== início de "' + a.nome + '" ===\n' + a.conteudo +
+        '\n=== fim de "' + a.nome + '" ===').join('\n\n');
+      const quantos = textos.length === 1 ? 'Arquivo anexado' : textos.length + ' arquivos anexados';
+      texto = quantos + ':\n\n' + blocos + '\n\n' +
+              (texto || (textos.length === 1 ? 'Resuma este arquivo.' : 'Resuma estes arquivos.'));
+    }else if(!texto){
+      texto = imagens.length === 1 ? 'Descreva esta imagem.' : 'Descreva estas imagens.';
+    }
+    tirarAnexo();
+  }
+
+  if($('conversa').querySelector('.vazio')) $('conversa').innerHTML = '';
+  MENSAGENS.push({ role:'user', content:texto, mostrar });
+  bolha('user', mostrar); reindexar();
+  $('entrada').value=''; ajustarAltura(); aoFim();
+
+  const resposta = bolha('assistant', '');
+  const corpo = resposta.querySelector('.corpo');
+  corpo.classList.add('cursor');
+  const ritmo = document.createElement('span');
+  ritmo.className='ritmo';
+  resposta.insertBefore(ritmo, resposta.querySelector('.acoes'));
+  reindexar();
+
+  GERANDO = true; CANCELADO = false;
+  $('bt-enviar').textContent='■'; $('bt-enviar').classList.add('parar');
+  const t0 = Date.now();
+  let saiu = '', primeiroToken = 0, ultimoMd = 0;
+  const aoToken = ev => {
+    if(CANCELADO) return;
+    const tk = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
+    if(!tk) return;
+    // O instante da primeira palavra separa a conta em duas: o que custa
+    // antes de comecar (ler o prompt) e o que custa por palavra depois.
+    // Sem essa divisao, 17s e so um numero sem culpado.
+    if(!primeiroToken) primeiroToken = Date.now();
+    saiu += tk;
+    // Rede de seguranca: quando o fim do turno vem como texto em vez de token
+    // especial, cortar aqui e interromper evita gerar centenas de tokens que
+    // ninguem vai ler.
+    for(const marca of PARADAS){
+      const i = saiu.indexOf(marca);
+      if(i >= 0){
+        saiu = saiu.slice(0, i).trimEnd();
+        marcar_md(saiu, corpo);
+        encerrarCedo();
+        return;
+      }
+    }
+    // Reescrever o Markdown a cada token seria refazer a arvore centenas de
+    // vezes e engasgar a rolagem. Texto puro enquanto corre, formatado a
+    // cada 250 ms -- e sempre no fim.
+    resposta.dataset.bruto = saiu;
+    const agora = Date.now();
+    if(agora - ultimoMd > 250){ ultimoMd = agora; marcar_md(saiu, corpo); }
+    else corpo.textContent = saiu;
+    aoFim();
+  };
+  const encerrarCedo = () => {
+    CANCELADO = true;
+    try{ LLAMA.stopCompletion({ contextId: CTXID }); }catch(e){}
+    const seg = (Date.now()-t0)/1000;
+    encerrar(saiu.trim(), 'concluído em ' + seg.toFixed(1) + 's');
+    log('parei no marcador de fim após ' + seg.toFixed(1) + 's');
+  };
+  let ouvinte = null;
+  try{ ouvinte = await LLAMA.addListener('@LlamaCpp_onToken', aoToken); }
+  catch(e){ log('streaming indisponível: ' + e.message); }
+
+  const encerrar = (txt, marca) => {
+    corpo.classList.remove('cursor');
+    resposta.dataset.bruto = txt || '';
+    marcar_md(txt || '(sem resposta)', corpo);
+    ritmo.textContent = marca;
+    MENSAGENS.push({ role:'assistant', content: txt, ritmo: marca });
+    reindexar(); guardarConversa();
+    GERANDO = false;
+    $('bt-enviar').textContent='↑'; $('bt-enviar').classList.remove('parar');
+    aoFim();
+  };
+
+  try{
+    const r = await LLAMA.chat({
+      contextId: CTXID,
+      system: ($('sistema').value || SISTEMA_PADRAO),
+      messages: janelaDeMensagens().map(m => ({ role:m.role, content:m.content })),
+      params: Object.assign({
+        n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
+        stop: PARADAS, emit_partial_completion: true
+      }, imagens.length ? { media_paths: imagens } : {})
+    });
+    if(CANCELADO){ if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } return; }
+    const txt = ((r && (r.text || r.content)) || saiu || '').trim();
+    const tm = (r && r.timings) || {};
+    const seg = (Date.now()-t0)/1000;
+    const toks = r.tokens_predicted || 0;
+    // O plugin nem sempre devolve o ritmo; com tokens e tempo na mao, a conta
+    // e trivial e o numero e o que interessa.
+    const antes = primeiroToken ? (primeiroToken - t0)/1000 : 0;
+    const depois = primeiroToken ? (Date.now() - primeiroToken)/1000 : seg;
+    const porSeg = (toks > 1 && depois > 0) ? (toks - 1)/depois
+                 : (tm.predicted_per_second || (toks && seg ? toks/seg : 0));
+    encerrar(txt, (antes ? antes.toFixed(1) + 's até a 1ª palavra · ' : '') +
+      (porSeg ? porSeg.toFixed(1) + ' tok/s depois · ' : '') +
+      toks + ' tokens · ' + seg.toFixed(1) + 's');
+    log('prompt ' + (r.tokens_evaluated || '?') + ' tokens · ' +
+        antes.toFixed(1) + 's até a 1ª palavra · ' +
+        toks + ' gerados em ' + depois.toFixed(1) + 's (' + porSeg.toFixed(1) + ' tok/s)');
+  }catch(e){
+    if(!CANCELADO){ encerrar(saiu, 'falhou: ' + e.message); log('erro ao gerar: ' + e.message); }
+  }
+  if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} }
+}
+
+/* Parar tem que devolver o controle na hora. Pedir ao nativo e certo, mas
+   esperar a resposta dele para soltar a interface e o que fazia o botao
+   parecer morto no toque. */
+function parar(){
+  CANCELADO = true;
+  try{ LLAMA.stopCompletion({ contextId: CTXID }); }catch(e){}
+  const ultima = $('conversa').querySelector('.fala.ela:last-child');
+  if(ultima){
+    const c = ultima.querySelector('.corpo');
+    c.classList.remove('cursor');
+    const r = ultima.querySelector('.ritmo');
+    if(r) r.textContent = 'interrompido';
+    const cru = ultima.dataset.bruto || c.textContent;
+    if(cru){
+      marcar_md(cru, c);
+      MENSAGENS.push({ role:'assistant', content:cru, ritmo:'interrompido' });
+    }
+  }
+  reindexar(); guardarConversa();
+  GERANDO = false;
+  $('bt-enviar').textContent='↑'; $('bt-enviar').classList.remove('parar');
+  log('geração interrompida');
+}
+
+/* ===================== anexos ===================== */
+
+/* Quanto texto cabe. O contexto e finito e o prompt inteiro e reprocessado
+   quando o prefixo muda, entao um arquivo gigante custa caro em toda
+   mensagem seguinte. O teto e do conjunto, nao de cada arquivo: tres
+   arquivos dividem o mesmo orcamento. */
+const TETO_TEXTO = 24000;
+
+const EXT_TEXTO = /\.(txt|md|markdown|json|jsonl|csv|tsv|log|html?|xml|srt|vtt|ini|cfg|conf|ya?ml|sql|js|mjs|ts|jsx|tsx|py|rb|go|rs|c|h|cpp|hpp|cs|java|kt|swift|php|sh|bat|ps1|gradle|properties|gitignore|env|toml|tex|rtf)$/i;
+const ehImagem = f => /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name||'');
+const ehPdf    = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name||'');
+
+/* Texto ou binario? Um .bin anexado como texto vira lixo no prompt e a IA
+   responde sobre o lixo. Caractere nulo ou muito byte de controle nos
+   primeiros milhares ja denuncia. */
+function pareceTexto(txt){
+  if(txt.indexOf('\u0000') >= 0) return false;
+  const amostra = txt.slice(0, 4000);
+  let esquisito = 0;
+  for(let i = 0; i < amostra.length; i++){
+    const c = amostra.charCodeAt(i);
+    if(c === 9 || c === 10 || c === 13) continue;
+    if(c < 32 || c === 0xFFFD) esquisito++;
+  }
+  return !amostra.length || esquisito / amostra.length < 0.05;
+}
+
+/* ---------- PDF ---------- */
+let PDFJS = null;
+async function pdfjs(){
+  if(PDFJS) return PDFJS;
+  // Carregado so quando o primeiro PDF chega: sao 1,7 MB que nao fazem
+  // falta a quem nunca anexa PDF.
+  PDFJS = await import('./vendor/pdf.min.mjs');
+  PDFJS.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
+  return PDFJS;
+}
+async function extrairPdf(f, aoAndar){
+  const lib = await pdfjs();
+  const doc = await lib.getDocument({
+    data: new Uint8Array(await f.arrayBuffer()),
+    // Sem rede e sem fonte externa: o app e offline.
+    useWorkerFetch:false, isEvalSupported:false, disableFontFace:true, useSystemFonts:false
+  }).promise;
+  const partes = [];
+  let total = 0;
+  for(let i = 1; i <= doc.numPages; i++){
+    if(aoAndar) aoAndar(i, doc.numPages);
+    const pag = await doc.getPage(i);
+    const tc = await pag.getTextContent();
+    // Sem o hasEOL o texto sai numa linha so e a IA perde a estrutura.
+    let linha = '';
+    for(const it of tc.items) linha += (it.str || '') + (it.hasEOL ? '\n' : ' ');
+    linha = linha.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+    if(linha){ partes.push('[página ' + i + ']\n' + linha); total += linha.length; }
+    if(total > TETO_TEXTO) break;
+  }
+  try{ await doc.destroy(); }catch(e){}
+  if(!partes.length) throw new Error('este PDF não tem texto — parece ser só imagem (digitalizado)');
+  return { texto: partes.join('\n\n'), paginas: doc.numPages };
+}
+
+/* ---------- imagem ---------- */
+/* O media_paths quer um caminho no disco, e o input da um File na memoria.
+   Entao a imagem e gravada no cache do app e o caminho e o que viaja. */
+async function salvarImagem(f){
+  if(!FS) throw new Error('sem acesso ao armazenamento para guardar a imagem');
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const nome = 'anexo-' + Date.now() + '-' + nomePlano(f.name).replace(/[^\w.\-]/g,'_');
+  await FS.writeFile({ path: nome, data: bytesParaBase64(bytes), directory: 'CACHE' });
+  const u = await FS.getUri({ path: nome, directory: 'CACHE' });
+  // O nativo espera caminho de sistema de arquivos, nao URI.
+  return String((u && u.uri) || '').replace(/^file:\/\//, '');
+}
+
+/* ---------- miniatura ---------- */
+function miniatura(f){
+  return new Promise(ok => {
+    try{
+      const fr = new FileReader();
+      fr.onload = () => ok(fr.result);
+      fr.onerror = () => ok(null);
+      fr.readAsDataURL(f);
+    }catch(e){ ok(null); }
+  });
+}
+
+/* ---------- a fila ---------- */
+function resumoAnexo(a){
+  if(a.tipo === 'imagem') return 'imagem · ' + (a.bytes > 1048576 ? mb(a.bytes) : Math.round(a.bytes/1024) + ' KB');
+  const n = (a.conteudo || '').length;
+  return (a.paginas ? a.paginas + (a.paginas === 1 ? ' página · ' : ' páginas · ') : '') +
+         (n > 1000 ? Math.round(n/1000) + ' mil caracteres' : n + ' caracteres') +
+         (a.cortado ? ' (início)' : '');
+}
+function pintarAnexos(){
+  const fora = $('anexo-fora');
+  fora.innerHTML = '';
+  if(!ANEXOS.length) return;
+  for(let i = 0; i < ANEXOS.length; i++){
+    const a = ANEXOS[i];
+    const d = document.createElement('div');
+    d.className = 'anexo' + (a.aviso ? ' anexo-aviso' : '');
+    if(a.mini){
+      const im = document.createElement('img');
+      im.className = 'mini'; im.src = a.mini; im.alt = '';
+      d.appendChild(im);
+    }else{
+      const ic = document.createElement('span');
+      ic.className = 'anexo-ic';
+      ic.textContent = a.tipo === 'imagem' ? '\u{1F5BC}' : (a.paginas ? '\u{1F4C4}' : '\u{1F4DD}');
+      d.appendChild(ic);
+    }
+    const tx = document.createElement('span');
+    tx.className = 'anexo-tx';
+    const n1 = document.createElement('b'); n1.textContent = a.nome;
+    const n2 = document.createElement('i'); n2.textContent = a.aviso || resumoAnexo(a);
+    tx.appendChild(n1); tx.appendChild(n2);
+    d.appendChild(tx);
+    const x = document.createElement('button');
+    x.type = 'button'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'Tirar ' + a.nome);
+    x.onclick = () => { ANEXOS.splice(i,1); pintarAnexos(); };
+    d.appendChild(x);
+    fora.appendChild(d);
+  }
+}
+function tirarAnexo(){ ANEXOS.length = 0; pintarAnexos(); }
+function avisoAnexo(nome, msg){
+  ANEXOS.push({ nome, tipo:'aviso', aviso: msg, bytes:0 });
+  pintarAnexos();
+}
+
+async function receberArquivos(lista){
+  for(const f of lista){
+    if(ANEXOS.length >= 8){ avisoAnexo('limite', 'Oito anexos por vez já é bastante.'); break; }
+    const jaTem = ANEXOS.reduce((t,a) => t + ((a.conteudo||'').length), 0);
+    const sobra = Math.max(0, TETO_TEXTO - jaTem);
+    try{
+      if(ehImagem(f)){
+        if(!VISAO){
+          avisoAnexo(f.name, 'Imagem precisa de um modelo de visão. Abra Ajustes › Visão.');
+          continue;
+        }
+        const caminho = await salvarImagem(f);
+        ANEXOS.push({ nome:f.name, tipo:'imagem', caminho, bytes:f.size, mini: await miniatura(f) });
+        log('imagem anexada: ' + f.name + ' · ' + mb(f.size));
+      }else if(ehPdf(f)){
+        if(!sobra){ avisoAnexo(f.name, 'Os anexos anteriores já encheram o orçamento de texto.'); continue; }
+        avisoAnexo(f.name, 'lendo o PDF…');
+        const marca = ANEXOS.length - 1;
+        const r = await extrairPdf(f, (i,n) => {
+          ANEXOS[marca].aviso = 'lendo o PDF… página ' + i + ' de ' + n;
+          pintarAnexos();
+        });
+        ANEXOS.splice(marca, 1);
+        const cortado = r.texto.length > sobra;
+        ANEXOS.push({ nome:f.name, tipo:'texto', conteudo: cortado ? r.texto.slice(0,sobra) : r.texto,
+                      bytes:f.size, paginas:r.paginas, cortado });
+        log('PDF anexado: ' + f.name + ' · ' + r.paginas + ' páginas · ' +
+            r.texto.length + ' caracteres' + (cortado ? ' (cortado)' : ''));
+      }else{
+        if(!sobra){ avisoAnexo(f.name, 'Os anexos anteriores já encheram o orçamento de texto.'); continue; }
+        const txt = await f.text();
+        if(!pareceTexto(txt)){
+          avisoAnexo(f.name, 'Não é texto nem PDF nem imagem — anexar isto só confundiria a IA.');
+          continue;
+        }
+        const cortado = txt.length > sobra;
+        ANEXOS.push({ nome:f.name, tipo:'texto', conteudo: cortado ? txt.slice(0,sobra) : txt,
+                      bytes:f.size, cortado });
+        log('anexado: ' + f.name + ' · ' + txt.length + ' caracteres' + (cortado ? ' (cortado)' : ''));
+      }
+    }catch(err){
+      // O aviso de progresso do PDF nao pode ficar para tras se deu errado.
+      for(let i = ANEXOS.length - 1; i >= 0; i--) if(ANEXOS[i].tipo === 'aviso' && ANEXOS[i].nome === f.name) ANEXOS.splice(i,1);
+      avisoAnexo(f.name, 'Não consegui ler: ' + err.message);
+      log('falha no anexo ' + f.name + ': ' + err.message);
+    }
+    pintarAnexos();
+  }
+  pintarAnexos();
+}
+
+$('bt-anexar').onclick = () => $('arquivo').click();
+$('arquivo').addEventListener('change', async e => {
+  const fs = Array.from(e.target.files || []);
+  e.target.value = '';
+  if(fs.length) await receberArquivos(fs);
+});
+
+/* Colar uma imagem ou um texto longo direto da area de transferencia. */
+$('entrada').addEventListener('paste', async e => {
+  const itens = (e.clipboardData && e.clipboardData.items) || [];
+  const arquivos = [];
+  for(const it of itens) if(it.kind === 'file'){ const f = it.getAsFile(); if(f) arquivos.push(f); }
+  if(arquivos.length){ e.preventDefault(); await receberArquivos(arquivos); }
+});
+
+/* ===================== visão ===================== */
+/* O projetor (mmproj) e um segundo arquivo que traduz a imagem para o que o
+   modelo entende. Sem ele o modelo de visao se comporta como um modelo de
+   texto comum: aceita a imagem e inventa a resposta. Por isso a imagem so e
+   aceita depois que o initMultimodal confirmar. */
+function pintarVisao(){
+  $('estado-visao').textContent = VISAO
+    ? 'Ligada · ' + (MMPROJ || '').split('/').pop()
+    : 'Desligada — o app só lê texto.';
+  $('estado-visao').className = 'nota ' + (VISAO ? 'bom' : '');
+  $('bt-sem-visao').disabled = !VISAO;
+  $('bt-visao').textContent = VISAO ? 'Trocar o projetor' : 'Escolher o projetor';
+}
+async function ligarVisao(caminho){
+  if(CTXID === null){ recado('av-visao','Carregue um modelo antes de ligar a visão.',true); return false; }
+  try{
+    await LLAMA.initMultimodal({ contextId: CTXID, params: { path: caminho, use_gpu: false } });
+    const sup = await LLAMA.getMultimodalSupport({ contextId: CTXID });
+    if(!sup || !sup.vision){
+      // O projetor carregou mas nao e de visao: dizer isso evita a pessoa
+      // anexar imagem e culpar o app pela resposta inventada.
+      try{ await LLAMA.releaseMultimodal({ contextId: CTXID }); }catch(e){}
+      VISAO = false; pintarVisao();
+      recado('av-visao','Este projetor não é de visão. Confira se o arquivo combina com o modelo carregado.',true);
+      return false;
+    }
+    MMPROJ = caminho; VISAO = true;
+    guardar('mmproj', caminho);
+    pintarVisao(); recado('av-visao','');
+    log('visão ligada: ' + caminho.split('/').pop());
+    return true;
+  }catch(e){
+    VISAO = false; pintarVisao();
+    recado('av-visao','Não consegui ligar a visão: ' + e.message, true);
+    log('falha ao ligar a visão: ' + e.message);
+    return false;
+  }
+}
+async function desligarVisao(){
+  try{ await LLAMA.releaseMultimodal({ contextId: CTXID }); }catch(e){}
+  VISAO = false; MMPROJ = null;
+  try{ localStorage.removeItem('mmproj'); }catch(e){}
+  // Imagem ja na fila nao serve mais para nada.
+  for(let i = ANEXOS.length - 1; i >= 0; i--) if(ANEXOS[i].tipo === 'imagem') ANEXOS.splice(i,1);
+  pintarAnexos(); pintarVisao(); recado('av-visao','');
+  log('visão desligada');
+}
+$('bt-visao').onclick = () => $('projetor-arquivo').click();
+$('bt-sem-visao').onclick = desligarVisao;
+$('projetor-arquivo').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  // O mesmo caminho do import de modelo: copia para a pasta do app e usa o
+  // caminho resultante, porque o nativo precisa de caminho, nao de File.
+  await ocupado('bt-visao','copiando…', async () => {
+    try{
+      const destino = await importarParaApp(f, (feito,total) => {
+        recado('av-visao','copiando o projetor… ' + Math.round(feito/total*100) + '%');
+      });
+      await ligarVisao(destino);
+    }catch(err){ recado('av-visao','Não consegui copiar o projetor: ' + err.message, true); }
+  });
+});
+
+/* ---------- nova conversa ---------- */
+function novaConversa(){
+  MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
+  try{ localStorage.removeItem('conversa'); }catch(e){}
+  pintarVazio(); abrirMenu(false);
+  log('conversa nova');
+}
+$('bt-novo').onclick = novaConversa;
+
+$('bt-enviar').onclick = enviar;
+$('bt-limpar').onclick = novaConversa;
+$('bt-copiar').onclick = async () => {
+  const t = $('info').textContent + '\n\n' + LINHAS.join('\n');
+  $('bt-copiar').textContent = (await copiar2(t)) ? 'copiado' : 'não consegui copiar';
+  setTimeout(()=>$('bt-copiar').textContent='Copiar registro', 1800);
+};
+
+/* ===================== escolher e baixar ===================== */
+function classePorTamanho(b){
+  if(!b) return '';
+  // 8 GB fisicos, mas o Android reserva boa parte. Acima de ~3 GB o sistema
+  // tende a matar o app antes de o modelo terminar de carregar.
+  return b < 1.6e9 ? 'cabe' : b < 3e9 ? 'aperta' : 'nao';
+}
+/* ===================== velocidade da quantizacao =====================
+
+   Nem todo .gguf do mesmo modelo anda igual nesta CPU, e a diferenca e
+   enorme -- medido num Qwen2.5-3B no aparelho: 1,2 tok/s em IQ3_M.
+
+   Dois motivos se somam.
+
+   1. O REPACK. O llama.cpp reorganiza os pesos na carga para um formato
+      que as instrucoes do ARM processam varias linhas de uma vez. E a
+      otimizacao que este app compila de proposito -- veja o passo
+      'Acelerar o llama.cpp para o ARM real' no workflow. Mas ela so
+      existe para alguns tipos, e a lista esta no proprio codigo que
+      compilamos, em ggml-cpu/repack.cpp:
+
+          F32, IQ4_NL, Q2_K, Q4_0, Q4_K, Q8_0, Q8_K
+
+      Um arquivo fora dessa lista nao recebe nada desse trabalho.
+
+   2. As I-QUANTS (IQ*) reconstroem cada peso por tabela de consulta, em
+      vez de conta direta. Comprimem mais e decodificam mais devagar.
+
+   Junte os dois: um IQ3_M fica sem o repack E com a tabela de consulta.
+   O pior dos dois mundos num celular.
+
+   Q4_0 e o melhor caso: esta na lista e e o tipo para o qual o caminho
+   ARM foi escrito. */
+const REPACK = ['q4_0','q4_k','q2_k','iq4_nl','q8_0','q8_k','f32'];
+
+function quantDoNome(nome){
+  // bartowski, unsloth e companhia: Modelo-Q4_K_M.gguf, modelo.IQ3_M.gguf
+  const m = /[.\-_]((?:iq|q)\d+(?:_[a-z0-9]+)*|f16|bf16|f32)(?=[.\-_]|$)/i
+              .exec(String(nome || '').replace(/\.gguf$/i, ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+function velocidadeDaQuant(nome){
+  const q = quantDoNome(nome);
+  if(!q) return null;
+  if(/^(f16|bf16|f32)$/.test(q)) return { classe:'lento', rotulo:'sem quantizar \u2014 enorme e lento' };
+  // Q4_0_4_4, Q4_0_4_8 e Q4_0_8_8 sao a geracao ANTERIOR do repack: os pesos
+  // ja vinham reorganizados dentro do arquivo. Desde o build b4282 o
+  // llama.cpp nao carrega mais esses arquivos -- ele faz o repack sozinho,
+  // na carga, a partir de um Q4_0 comum. Os repositorios ainda os descrevem
+  // como 'otimizado para ARM' e eles ficam logo abaixo do Q4_0 na lista:
+  // e a troca errada mais facil de fazer nesta tela.
+  if(/^q4_0_\d+_\d+$/.test(q)) return { classe:'lento', rotulo:'formato antigo \u2014 n\u00e3o carrega mais' };
+  const temRepack = REPACK.some(r => q === r || q.startsWith(r + '_'));
+  if(q === 'q4_0')               return { classe:'rapido', rotulo:'r\u00e1pido nesta CPU' };
+  if(temRepack && /^q8/.test(q)) return { classe:'medio',  rotulo:'r\u00e1pido, por\u00e9m pesado' };
+  if(temRepack)                  return { classe:'rapido', rotulo:'r\u00e1pido nesta CPU' };
+  if(/^iq/.test(q))              return { classe:'lento',  rotulo:'lento nesta CPU (i-quant)' };
+  return { classe:'medio', rotulo:'velocidade m\u00e9dia' };
+}
+
+const veredito = b => !b ? 'tamanho desconhecido'
+  : (b < 1.6e9 ? 'ok' : b < 3e9 ? 'justo' : 'grande demais');
+function marcar(el){
+  for(const o of document.querySelectorAll('.arq.escolhido')) o.classList.remove('escolhido');
+  if(el) el.classList.add('escolhido');
+}
+function irPara(id){
+  const c = $(id);
+  c.scrollIntoView({ block:'center', behavior:'smooth' });
+  c.classList.add('destaque');
+  setTimeout(()=>c.classList.remove('destaque'), 2200);
+}
+function usarRemoto(url, nome, tam){
+  ESCOLHIDO = { url, file:nome, size:tam||0 }; CAMINHO = null;
+  $('escolhido').textContent = nome + (tam?' · '+gb(tam):'') + ' — toque em Baixar';
+  $('escolhido').className = 'nota bom';
+  $('bt-baixar').disabled = !LLAMA;
+  $('bt-carregar').disabled = true;
+  $('prog').style.width='0%'; $('tx-prog').textContent='—';
+  log('escolhido para baixar: ' + nome);
+  irPara('cartao-baixar');
+}
+function usarLocal(caminho, nome, tam){
+  CAMINHO = caminho; ESCOLHIDO = null;
+  $('estado-modelo').textContent = (nome||caminho) + (tam?' · '+gb(tam):'') + ' — pronto para carregar';
+  $('estado-modelo').className = 'nota bom';
+  $('bt-baixar').disabled = true;
+  $('bt-carregar').disabled = !LLAMA;
+  log('escolhido do aparelho: ' + caminho);
+  irPara('cartao-modelo');
+}
+function linhaArquivo(repo, a){
+  const d = document.createElement('div');
+  // Modelo grande vem partido em varios arquivos. Baixar so um nao serve de nada.
+  const partes = /-(\d{5})-of-(\d{5})\.gguf$/i.exec(a.nome);
+  d.className = 'arq ' + (partes ? 'nao' : classePorTamanho(a.tam));
+  d.innerHTML = '<span class="n"></span><span class="s"></span>';
+  d.querySelector('.n').textContent = a.nome;
+  const v = partes ? null : velocidadeDaQuant(a.nome);
+  d.querySelector('.s').textContent = partes
+    ? 'parte ' + Number(partes[1]) + ' de ' + Number(partes[2]) + ' · precisa de todas'
+    : (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam) +
+      (v ? ' · ' + v.rotulo : '');
+  if(v) d.classList.add('v-' + v.classe);
+  d.onclick = () => { marcar(d); usarRemoto(urlDoArquivo(repo, a.nome), a.nome, a.tam); };
+  return d;
+}
+
+
+
+/* Um campo, dois usos. 'autor/modelo' e um endereco exato e vai direto aos
+   arquivos; qualquer outra coisa e um termo de busca. Obrigar a pessoa a
+   saber de antemao qual dos dois ela tem na mao seria uma exigencia tola. */
+const ehEndereco = v => /^[^\/\s]+\/[^\/\s]+$/.test(limparRepo(v));
+function rotularBusca(){
+  // A lupa nao tem onde escrever o que vai acontecer, entao quem diz e o
+  // rotulo de acessibilidade e a nota logo abaixo do campo.
+  $('bt-listar').setAttribute('aria-label',
+    ehEndereco($('repo').value) ? 'Listar arquivos deste modelo' : 'Procurar modelos');
+}
+$('repo').addEventListener('input', rotularBusca);
+$('repo').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); procurar(); } });
+
+/* Um resultado abre os proprios arquivos logo abaixo dele, sem trocar de
+   tela: o que se procurava era um arquivo para baixar. */
+function blocoRepo(id, downloads){
+  const caixa = document.createElement('div');
+  const topo = document.createElement('div');
+  topo.className='arq';
+  topo.innerHTML = '<span class="n"></span><span class="s"></span>';
+  topo.querySelector('.n').textContent = id;
+  topo.querySelector('.s').textContent = (downloads||0).toLocaleString('pt-BR') + ' ↓';
+  const filhos = document.createElement('div');
+  filhos.className='filhos';
+  let aberto=false, carregado=false;
+  topo.onclick = async () => {
+    aberto = !aberto;
+    if(!aberto){ filhos.innerHTML=''; carregado=false; return; }
+    if(carregado) return;
+    filhos.innerHTML = '<p class="nota">abrindo…</p>';
+    try{
+      const arquivos = await arquivosDoRepo(id);
+      filhos.innerHTML='';
+      for(const a of arquivos) filhos.appendChild(linhaArquivo(id, a));
+      carregado = true;
+      log(id + ': ' + arquivos.length + ' arquivos .gguf');
+    }catch(e){
+      filhos.innerHTML='';
+      const pp = document.createElement('p');
+      pp.className='nota ruim'; pp.textContent = e.message;
+      filhos.appendChild(pp);
+    }
+  };
+  caixa.appendChild(topo); caixa.appendChild(filhos);
+  return caixa;
+}
+
+/* Repositorio sem .gguf: procurar quem converteu vale mais do que informar a
+   ausencia — a pessoa queria aquele modelo, nao aquele repositorio. */
+async function sugerirGguf(repo){
+  const nome = limparRepo(repo).split('/').pop().replace(/-GGUF$/i,'');
+  recado('av-repo', 'sem .gguf aqui; procurando quem converteu "' + nome + '"…');
+  try{
+    const rs = await pegarJson('https://huggingface.co/api/models?search=' +
+      encodeURIComponent(nome) + '&filter=gguf&sort=downloads&direction=-1&limit=8');
+    const lista = (Array.isArray(rs)?rs:[]).filter(m => (m.id||'') !== limparRepo(repo));
+    if(!lista.length){ recado('av-repo', 'este repositório não tem .gguf e não achei conversão dele', true); return; }
+    recado('av-repo', 'Este repositório não tem .gguf. Estas são conversões do mesmo modelo:');
+    for(const m of lista) $('lista').appendChild(blocoRepo(m.id || m.modelId, m.downloads));
+  }catch(e){ recado('av-repo', 'este repositório não tem .gguf (' + e.message + ')', true); }
+}
+
+async function procurar(){
+  const valor = $('repo').value.trim();
+  if(!valor) return;
+  $('lista').innerHTML=''; recado('av-repo','');
+  const endereco = ehEndereco(valor);
+  const bt = $('bt-listar');
+  bt.disabled = true;
+  const t0 = Date.now();
+  const tique = setInterval(() => recado('av-repo',
+    (endereco ? 'consultando… ' : 'procurando… ') + Math.round((Date.now()-t0)/1000) + 's'), 500);
+  recado('av-repo', endereco ? 'consultando… 0s' : 'procurando… 0s');
+  try{
+    {
+      try{
+      if(endereco){
+        const repo = limparRepo(valor);
+        const arquivos = await arquivosDoRepo(repo);
+        for(const a of arquivos) $('lista').appendChild(linhaArquivo(repo, a));
+        recado('av-repo', arquivos.length + ' arquivo(s). Toque num deles para baixar.');
+        log(repo + ': ' + arquivos.length + ' arquivos .gguf');
+      }else{
+        const rs = await pegarJson('https://huggingface.co/api/models?search=' +
+          encodeURIComponent(valor) + '&filter=gguf&sort=downloads&direction=-1&limit=12');
+        const lista = Array.isArray(rs) ? rs : [];
+        if(!lista.length) throw new Error('nada encontrado para "' + valor + '"');
+        recado('av-repo', lista.length + ' resultados. Toque num deles para ver os arquivos.');
+        for(const m of lista) $('lista').appendChild(blocoRepo(m.id || m.modelId, m.downloads));
+        log('busca "' + valor + '": ' + lista.length + ' repositórios');
+      }
+      }catch(e){
+        log('busca falhou: ' + e.message);
+        if(endereco && /não tem arquivo \.gguf/.test(e.message)) await sugerirGguf(valor);
+        else recado('av-repo', e.message, true);
+      }
+    }
+  } finally { clearInterval(tique); bt.disabled = false; }
+}
+const listar = procurar;
+$('bt-listar').onclick = procurar;
+
+
+/* Onde gravar. A versao anterior sondava com writeFile e o teste PASSAVA na
+   pasta Download — mas o download de verdade falhava com EACCES no mesmo
+   caminho. Sondar com uma operacao diferente da real nao prova nada, entao a
+   sondagem saiu.
+
+   O fato: desde o Android 11 um app nao escreve na pasta Download partilhada
+   sem "acesso a todos os arquivos", e essa permissao nao da para pedir daqui.
+   Entao o padrao e a pasta do proprio app, que sempre funciona, e a pasta
+   Download fica como escolha explicita para quem concedeu a permissao. */
+
+/* Onde guardar: no navegador nao ha escolha. O cacheManager do wllama
+   decide, e o que ele guarda aparece em "JÁ GUARDADOS". O cartao de
+   destino do app do celular foi removido junto com estas funções. */
+
+
+/* O nome do arquivo no Hugging Face pode trazer subpasta (Maya-M/modelo.gguf).
+   Gravado assim, a pasta nao existe e o download morre com ENOENT. */
+const nomePlano = n => String(n||'modelo.gguf').split(/[\/\\]/).pop();
+
+/* O Filesystem baixa com HttpURLConnection, e no aparelho dele isso falhava
+   com 'Failed to connect to huggingface.co' — enquanto o fetch da propria
+   pagina respondia em menos de um segundo no mesmo instante. Sao duas pilhas
+   de rede diferentes, e a do WebView e a que funciona ali.
+
+   Entao o download passa a ser feito pelo fetch, em fluxo, gravando em
+   pedacos de 3 MiB (multiplo de 3, pela regra do base64) sem nunca segurar o
+   arquivo inteiro na memoria. */
+function bytesParaBase64(bytes){
+  let s = '';
+  const passo = 0x8000;
+  for(let i = 0; i < bytes.length; i += passo)
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + passo));
+  return btoa(s);
+}
+async function baixarPelaPagina(url, nome, aoProgredir, dir, prefixo, rotulo){
+  const destino = (prefixo || '') + nomePlano(nome);
+  dir = dir || 'DATA'; rotulo = rotulo || 'pasta do app';
+  const r = await prazo(fetch(url), 30000, 'conexão');
+  if(!r.ok) throw new Error('HTTP ' + r.status);
+  if(!r.body || !r.body.getReader) throw new Error('este WebView não transmite em fluxo');
+  const total = Number(r.headers.get('content-length') || 0);
+  const leitor = r.body.getReader();
+  let sobra = new Uint8Array(0), baixado = 0, primeiro = true;
+  const gravar = async bytes => {
+    const b64 = bytesParaBase64(bytes);
+    if(primeiro){ await FS.writeFile({ path:destino, directory:dir, data:b64, recursive:true }); primeiro = false; }
+    else await FS.appendFile({ path:destino, directory:dir, data:b64 });
+  };
+  for(;;){
+    const { done, value } = await leitor.read();
+    if(done) break;
+    baixado += value.length;
+    const junto = new Uint8Array(sobra.length + value.length);
+    junto.set(sobra); junto.set(value, sobra.length);
+    sobra = junto;
+    while(sobra.length >= PEDACO){
+      await gravar(sobra.subarray(0, PEDACO));
+      sobra = sobra.slice(PEDACO);
+    }
+    aoProgredir(baixado, total);
+  }
+  if(sobra.length) await gravar(sobra);
+  const u = await FS.getUri({ path:destino, directory:dir });
+  const c = String((u && u.uri) || '').replace(/^file:\/\//,'');
+  if(!c) throw new Error('o download não devolveu caminho');
+  return { caminho:c, onde:rotulo };
+}
+
+/* Tres mecanismos de rede diferentes, nesta ordem, porque falharam de formas
+   diferentes no aparelho dele: o fetch do WebView (o unico que comprovadamente
+   alcanca o Hugging Face ali), o baixador do Filesystem e o do proprio plugin.
+   Cada queda fica no registro, com o motivo. */
+/* Entrega o link ao WebView, que o repassa ao DownloadManager do Android.
+   Dali em diante quem baixa e o sistema: notificacao propria, continua com o
+   app fechado, retoma queda de conexao e grava na pasta Downloads publica sem
+   permissao nenhuma. O app nao acompanha o progresso porque nao e mais ele
+   quem baixa — por isso esta rota e uma escolha, nao o padrao. */
+function entregarAoAndroid(url){
+  const a = document.createElement('a');
+  a.href = url; a.download = nomePlano(url.split('/').pop().split(/[?#]/)[0]);
+  a.style.display = 'none';
+  document.body.appendChild(a); a.click();
+  setTimeout(() => a.remove(), 2000);
+}
+
+async function baixarArquivo(url, nome, aoProgredir){
+  /* O download e o cache sao do wllama: ele guarda por URL, em pedacos, e
+     o initContext depois encontra sem ir a rede. Nao ha escolha de pasta
+     porque nao ha pasta -- a "caminho" devolvida e a propria URL, que e o
+     que a ponte sabe reabrir. */
+  await window.PonteWeb.baixar(url, (feito, total) => {
+    if(aoProgredir) aoProgredir(feito, total || 0);
+  });
+  log('guardado no navegador: ' + nome);
+  return { caminho: url, onde: 'memória do navegador' };
+}
+
+let VIGIA = null;
+$('bt-baixar').onclick = async () => {
+  if(!ESCOLHIDO || !LLAMA) return;
+  $('bt-baixar').disabled=true; $('bt-cancelar').disabled=false;
+  $('prog').style.width='0%'; $('tx-prog').textContent='preparando…';
+  const t0 = Date.now();
+  let baixou = 0, total = ESCOLHIDO.size || 0, avisouParado = false;
+  const relogio = () => {
+    const s = Math.round((Date.now()-t0)/1000);
+    return s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0');
+  };
+  const pintar = () => {
+    const s = (Date.now()-t0)/1000;
+    const pc = total ? Math.min(100, Math.round(baixou/total*100)) : 0;
+    $('prog').style.width = pc + '%';
+    if(baixou){
+      $('tx-prog').textContent = total
+        ? pc + '%  ·  ' + mb(baixou) + ' de ' + mb(total) + '  ·  ' + relogio()
+        : mb(baixou) + ' baixados  ·  ' + relogio();
+    }else if(s > 75){
+      // Setenta e cinco segundos sem um unico byte nao e lentidao, e falha.
+      // Deixar girando para sempre e pior do que admitir e sugerir a saida.
+      if(!avisouParado){
+        avisouParado = true;
+        log('mais de 75s sem nenhum byte: o Hugging Face não está respondendo');
+        $('escolhido').className = 'nota ruim';
+        $('escolhido').textContent = 'O Hugging Face não está respondendo por aqui. Caminho que ' +
+          'funciona: baixe o .gguf pelo navegador do celular e use "Escolher um arquivo do ' +
+          'aparelho", em JÁ NO APARELHO — ele importa e carrega sozinho.';
+      }
+      $('tx-prog').textContent = 'sem resposta há ' + relogio();
+    }else if(s > 45){
+      if(!avisouParado) log('45s sem nenhum byte');
+      $('tx-prog').textContent = 'ainda conectando… ' + relogio();
+    }else{
+      $('tx-prog').textContent = 'conectando…  ·  ' + relogio();
+    }
+  };
+  if(ler('destino','DATA') === 'ANDROID'){
+    entregarAoAndroid(ESCOLHIDO.url);
+    $('tx-prog').textContent = 'entregue ao Android — acompanhe pela notificação';
+    $('escolhido').className = 'nota bom';
+    $('escolhido').textContent = 'O sistema está baixando ' + ESCOLHIDO.file + ' para a pasta ' +
+      'Downloads. Quando terminar, toque em "Escolher um arquivo do aparelho", aqui em cima, ' +
+      'e selecione o arquivo.';
+    log('download entregue ao gerenciador do Android');
+    $('bt-baixar').disabled = false; $('bt-cancelar').disabled = true;
+    return;
+  }
+  log('baixando ' + ESCOLHIDO.file);
+  pintar();
+  VIGIA = setInterval(pintar, 600);
+  try{
+    const r = await baixarArquivo(ESCOLHIDO.url, ESCOLHIDO.file, (b, tt) => {
+      baixou = b; if(tt) total = tt; pintar();
+    });
+    CAMINHO = r.caminho;
+    clearInterval(VIGIA);
+    $('prog').style.width='100%';
+    $('tx-prog').textContent = 'pronto em ' + Math.round((Date.now()-t0)/1000) + 's · ' + r.onde;
+    $('escolhido').className = 'nota bom';
+    $('escolhido').textContent = 'Guardado na ' + r.onde + '. O app acha este arquivo sozinho ' +
+      'daqui em diante — não precisa baixar de novo.';
+    $('bt-carregar').disabled = !CAMINHO;
+    log('guardado em: ' + CAMINHO);
+    if(CAMINHO) irPara('cartao-modelo');
+  }catch(e){
+    clearInterval(VIGIA);
+    log('erro no download: ' + e.message);
+    $('tx-prog').textContent = 'falhou: ' + e.message;
+  }
+  clearInterval(VIGIA);
+  $('bt-baixar').disabled=false; $('bt-cancelar').disabled=true;
+};
+$('bt-cancelar').onclick = async () => {
+  if(!ESCOLHIDO) return;
+  try{ await prazo(LLAMA.cancelDownload({ url: ESCOLHIDO.url }), 8000, 'cancelar'); log('cancelamento pedido'); }
+  catch(e){ $('tx-prog').textContent = 'o download continua; para parar de vez, feche o app'; }
+};
+
+/* ===================== o que já está no aparelho ===================== */
+const PASTAS = [
+  ['DATA','','pasta interna do app'],
+  ['EXTERNAL','','pasta do app'],
+  ['EXTERNAL_STORAGE','Download','Download do aparelho'],
+  ['EXTERNAL_STORAGE','Downloads','Downloads do aparelho'],
+  ['DOCUMENTS','','Documentos']
+];
+async function procurarLocais(silencioso){
+  /* No navegador nao ha pasta para varrer. Quem guarda os modelos e o
+     cacheManager do wllama, no armazenamento do proprio navegador: baixou
+     uma vez, abre offline nas proximas. */
+  $('locais').innerHTML = ''; recado('aviso-locais','');
+  $('permissao').innerHTML = '';
+  try{
+    const lista = await window.PonteWeb.guardados();
+    if(!lista.length){
+      recado('aviso-locais', silencioso ? '' :
+        'Nenhum modelo guardado ainda. Procure um abaixo e toque em Baixar.');
+      return 0;
+    }
+    for(const m of lista) $('locais').appendChild(linhaLocal(m.url, m.nome, m.tam));
+    recado('aviso-locais', lista.length + (lista.length === 1 ? ' modelo guardado' : ' modelos guardados') +
+      ' no navegador \u00b7 toque para carregar');
+    return lista.length;
+  }catch(e){
+    recado('aviso-locais', 'N\u00e3o consegui ler o que est\u00e1 guardado: ' + e.message, true);
+    return 0;
+  }
+}
+function linhaLocal(caminho, nome, tam, onde){
+  const d = document.createElement('div');
+  d.className = 'arq ' + (classePorTamanho(tam) || 'cabe');
+  d.innerHTML = '<span class="n"></span><span class="s"></span>';
+  d.querySelector('.n').textContent = nome;
+  const v = velocidadeDaQuant(nome);
+  d.querySelector('.s').textContent = (tam ? gb(tam)+' · ' : '') + onde +
+    (v ? ' · ' + v.rotulo : '');
+  if(v) d.classList.add('v-' + v.classe);
+  // Ele pediu: escolher o que ja esta no aparelho e carregar na hora, sem
+  // um segundo botao em outro cartao.
+  d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); carregarModelo(); };
+  return d;
+}
+
+
+/* ===================== importar do aparelho ===================== */
+/* Varrer pastas nao resolve: no Android moderno a leitura de Download pode
+   responder vazia mesmo sem dar erro, e foi o que aconteceu aqui. O seletor
+   do sistema contorna isso — o usuario aponta o arquivo e o Android concede
+   acesso aquele arquivo especifico.
+
+   So que o seletor entrega um Blob, nao um caminho, e o llama.cpp precisa de
+   caminho. Entao o arquivo e copiado para a pasta do app em pedacos.
+
+   O tamanho do pedaco NAO e arbitrario: cada pedaco vira base64 sozinho, e
+   base64 so emenda sem preenchimento quando o pedaco e multiplo de 3 bytes.
+   Com 4 MiB o arquivo truncava no primeiro bloco; 3 MiB e divisivel por 3. */
+const PEDACO = 3 * 1024 * 1024;
+function lerBase64(blob){
+  return new Promise((ok, erro) => {
+    const r = new FileReader();
+    r.onload = () => { const s = String(r.result || ''); ok(s.slice(s.indexOf(',') + 1)); };
+    r.onerror = () => erro(new Error('não consegui ler este pedaço do arquivo'));
+    r.readAsDataURL(blob);
+  });
+}
+/* Copia um arquivo do aparelho para a pasta do app, em pedacos, e devolve o
+   caminho resultante. O nativo precisa de caminho de sistema de arquivos; o
+   input de arquivo so da um File na memoria. Serve para o modelo e para o
+   projetor da visao. */
+async function importarParaApp(f, aoAndar){
+  /* O navegador nao copia para lugar nenhum: o proprio File ja e o dado e
+     o wllama carrega a partir dele. A chave devolvida faz as vezes de
+     caminho, e so a ponte sabe le-la. */
+  if(aoAndar) aoAndar(f.size, f.size);
+  return window.PonteWeb.guardarArquivo(f);
+}
+
+async function importarModelo(f){
+  const t0 = Date.now();
+  $('trilho-import').hidden = false;
+  $('prog-import').style.width = '0%';
+  const caminho = await importarParaApp(f, (feito, total) => {
+    const pc = Math.round(feito / total * 100);
+    $('prog-import').style.width = pc + '%';
+    const s = Math.round((Date.now()-t0)/1000);
+    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(total) + '  ·  ' +
+      (s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')));
+  });
+  const seg = Math.round((Date.now()-t0)/1000);
+  log('importado em ' + seg + 's: ' + caminho);
+  recado('tx-import', 'Importado em ' + seg + 's. Carregando…');
+  return caminho;
+}
+$('bt-escolher').onclick = () => $('modelo-arquivo').click();
+$('modelo-arquivo').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if(!f) return;
+  if(!/\.gguf$/i.test(f.name)){
+    recado('tx-import', 'Isto não é um arquivo .gguf: ' + f.name, true); return;
+  }
+  if(!TEM_FS){ recado('tx-import', 'O acesso a arquivos não está disponível.', true); return; }
+  log('importando ' + f.name + ' · ' + gb(f.size));
+  await ocupado('bt-escolher', 'importando…', async () => {
+    try{
+      const caminho = await importarModelo(f);
+      marcar(null);
+      procurarLocais(true);
+      usarLocal(caminho, nomePlano(f.name), f.size);
+      await carregarModelo();
+      recado('tx-import', '');
+      $('trilho-import').hidden = true;
+    }catch(err){
+      log('falha ao importar: ' + err.message);
+      recado('tx-import', 'Não consegui importar: ' + err.message, true);
+    }
+  });
+});
+
+/* ===================== carregar ===================== */
+
+/* Os parametros do contexto, num lugar so. Tres deles nao estavam sendo
+   usados e sao de graca:
+
+   flash_attn      atencao em um passo so, em vez de materializar a matriz
+                   inteira. Menos memoria e menos ida e volta a RAM, que e
+                   o gargalo real num celular.
+   cache_type_k/v  o cache de atencao em q8_0 ocupa metade do f16. Num
+                   aparelho de 8 GB isso e a diferenca entre caber e o
+                   sistema matar o app. A quantizacao do V depende da
+                   flash_attn, por isso andam juntas.
+   ctx_shift       quando o contexto enche, descarta o comeco e segue, em
+                   vez de reprocessar tudo.
+
+   Nem todo modelo aceita flash_attn (depende do tamanho das cabecas de
+   atencao). Entao ha dois conjuntos: o rapido e o seguro. Se o rapido
+   falhar, o seguro entra sozinho e o registro diz qual venceu. */
+function paramsContexto(rapido, nThreads, nCtx){
+  const base = { model:CAMINHO, n_ctx:nCtx, n_threads:nThreads,
+    // mmap deixa o sistema paginar os pesos aos poucos, em vez de exigir
+    // tudo de uma vez: e o que torna possivel num aparelho ocupado.
+    use_mmap:true, use_mlock:false, n_gpu_layers:0, ctx_shift:true,
+    // Sem isto o nativo carrega em silencio e a tela fica parada dizendo
+    // "carregando" por um minuto, sem dizer se anda ou travou.
+    use_progress_callback:true };
+  if(!rapido) return base;
+  return Object.assign(base, { flash_attn:true, cache_type_k:'q8_0', cache_type_v:'q8_0' });
+}
+
+/* Tenta o conjunto rapido; caindo, usa o seguro. Devolve o que o
+   initContext respondeu mais qual conjunto pegou. */
+async function abrirContexto(nThreads, nCtx, aoDizer){
+  try{
+    const r = await LLAMA.initContext({ contextId: ID_CONTEXTO,
+      params: paramsContexto(true, nThreads, nCtx) });
+    return { r, modo:'r\u00e1pido' };
+  }catch(e){
+    if(aoDizer) aoDizer('este modelo n\u00e3o aceita o modo r\u00e1pido, usando o seguro\u2026');
+    log('modo r\u00e1pido recusado (' + e.message + '), tentando o seguro');
+    const r = await LLAMA.initContext({ contextId: ID_CONTEXTO,
+      params: paramsContexto(false, nThreads, nCtx) });
+    return { r, modo:'seguro' };
+  }
+}
+async function carregarModelo(){
+  if(!CAMINHO || !LLAMA) return;
+  estadoTopo('warn','carregando o modelo…');
+  await ocupado('bt-carregar','carregando…', async () => {
+    const t0 = Date.now();
+    let ouvindo = null;
+    try{
+      // O nativo avisa de quanto em quanto enquanto le os pesos. Mostrar isso
+      // e a diferenca entre "esta carregando" e "travou".
+      try{
+        ouvindo = await LLAMA.addListener('@LlamaCpp_onInitContextProgress', ev => {
+          if(!ev || ev.contextId !== ID_CONTEXTO) return;
+          // Alguns builds mandam 0 a 1, outros 0 a 100.
+          const p = Number(ev.progress) || 0;
+          const pc = Math.max(0, Math.min(100, Math.round(p <= 1 ? p * 100 : p)));
+          estadoTopo('warn', 'carregando o modelo\u2026 ' + pc + '%');
+          $('estado-modelo').textContent = 'Lendo os pesos: ' + pc + '%';
+        });
+      }catch(e){}
+      const aberto = await prazo(
+        abrirContexto(Number($('thr').value), Number($('ctx').value),
+                      m => estadoTopo('warn', m)),
+        240000, 'carregar o modelo');
+      const ctx = aberto.r;
+      MODO_CTX = aberto.modo;
+      CTXID = ID_CONTEXTO;
+      // use_mmap deixa os pesos serem lidos do armazenamento sob demanda, e
+      // quem paga essa leitura e a primeira geracao — 18s para responder
+      // 'Ola'. Uma geracao minuscula aqui paga essa conta enquanto a tela ja
+      // diz 'carregando', que e quando a espera e esperada.
+      // O aquecimento paga a leitura dos pesos do armazenamento, mas segurar
+      // o carregamento ate ele terminar so troca uma espera por outra. Solto,
+      // ele corre enquanto a pessoa le a tela ou digita a primeira pergunta.
+      (async () => {
+        try{
+          const tw = Date.now();
+          await LLAMA.completion({ contextId: ID_CONTEXTO,
+            params: { prompt:'oi', n_predict:1, temperature:0 } });
+          log('modelo aquecido em ' + ((Date.now()-tw)/1000).toFixed(1) + 's');
+        }catch(e){ log('aquecimento pulado: ' + e.message); }
+      })();
+      // O contexto foi refeito, entao a visao caiu junto. Se havia um
+      // projetor escolhido, religa sozinho: ter que reescolher a cada troca
+      // de modelo seria atrito a toa.
+      VISAO = false;
+      const proj = MMPROJ || ler('mmproj','');
+      if(proj){ MMPROJ = proj; ligarVisao(proj); }
+      pintarVisao();
+      NOME_CARREGADO = CAMINHO.split('/').pop().replace(/\.gguf$/i,'');
+      const seg = ((Date.now()-t0)/1000).toFixed(1);
+      const d = (ctx && ctx.model) || {};
+      $('nome-modelo').textContent = NOME_CARREGADO;
+      const nt = Number($('thr').value);
+      estadoTopo('ok','pronto · ' + nt + (nt === 1 ? ' thread' : ' threads'));
+      const vq = velocidadeDaQuant(NOME_CARREGADO);
+      $('estado-modelo').textContent = 'Carregado em ' + seg + 's' +
+        (d.nParams ? ' · ' + (d.nParams/1e9).toFixed(2) + 'B parâmetros' : '') +
+        ' · modo ' + MODO_CTX + (vq ? ' · ' + vq.rotulo : '');
+      // Um i-quant carregado explica sozinho uma resposta arrastada. Sem
+      // isto a culpa cai no app ou no aparelho, que nao tem nenhuma.
+      $('estado-modelo').className = 'nota ' + (vq && vq.classe === 'lento' ? 'ruim' : 'bom');
+      if(vq && vq.classe === 'lento'){
+        log('ATENÇÃO: ' + quantDoNome(NOME_CARREGADO).toUpperCase() +
+            ' não recebe a aceleração de ARM deste app. Um Q4_0 do mesmo ' +
+            'modelo tende a responder várias vezes mais rápido.');
+      }
+      $('bt-descarregar').disabled = false;
+      // Guardar qual modelo estava carregado: fechar o app e ter que achar o
+      // arquivo de novo toda vez e o tipo de atrito que faz desistir.
+      guardar('ultimo-modelo', CAMINHO);
+      log('carregado em ' + seg + 's: ' + NOME_CARREGADO);
+      if(!MENSAGENS.length) pintarVazio();
+      abrirMenu(false);
+    }catch(e){
+      estadoTopo('bad','falhou ao carregar');
+      $('estado-modelo').textContent = 'Falhou: ' + e.message;
+      $('estado-modelo').className = 'nota ruim';
+      log('erro ao carregar: ' + e.message);
+    }finally{
+      if(ouvindo){ try{ await ouvindo.remove(); }catch(e){} }
+    }
+  });
+}
+$('bt-carregar').onclick = carregarModelo;
+$('bt-descarregar').onclick = async () => {
+  try{ await LLAMA.releaseContext({ contextId: ID_CONTEXTO }); }catch(e){}
+  CTXID = null; NOME_CARREGADO = '';
+  VISAO = false; pintarVisao();
+  try{ localStorage.removeItem('ultimo-modelo'); }catch(e){}
+  $('nome-modelo').textContent = 'IA Off Celular';
+  estadoTopo('', 'nenhum modelo carregado');
+  $('bt-descarregar').disabled = true;
+  $('bt-carregar').disabled = !CAMINHO;
+  MENSAGENS.length = 0; pintarVazio();
+  log('modelo descarregado');
+};
+
+/* ===================== partida ===================== */
+function iniciar(){
+  const alvo = document.documentElement;
+  alvo.dataset.tema = ler('tema','noite');
+  alvo.dataset.corpo = ler('corpo','media');
+  alvo.dataset.familia = ler('familia','sistema');
+  MMPROJ = ler('mmproj','') || null;
+  pintarOpcoes(); pintarSugestoes(); pintarVisao(); rotularBusca();
+
+  // O service worker guarda só a casca: abre sem internet e deixa instalar
+  // como aplicativo. Os modelos ficam com o cacheManager do wllama.
+  if('serviceWorker' in navigator){
+    navigator.serviceWorker.register('./sw.js').catch(e => log('service worker: ' + e.message));
+  }
+  $('sistema').value = ler('sistema', SISTEMA_PADRAO);
+  $('sistema').onchange = () => guardar('sistema', $('sistema').value);
+  $('criatividade').value = ler('criatividade','0.7');
+  $('criatividade').onchange = () => guardar('criatividade', $('criatividade').value);
+  $('limite').value = ler('limite','512');
+  $('limite').onchange = () => guardar('limite', $('limite').value);
+
+  const cap = window.Capacitor;
+  const nativo = !!(cap && cap.isNativePlatform && cap.isNativePlatform());
+  const existe = n => !!(cap && cap.isPluginAvailable && cap.isPluginAvailable(n));
+  LLAMA = cap && cap.Plugins ? cap.Plugins.LlamaCpp : null;
+  HTTP  = cap && cap.Plugins ? cap.Plugins.CapacitorHttp : null;
+  FS    = cap && cap.Plugins ? cap.Plugins.Filesystem : null;
+  TEM_HTTP = nativo && existe('CapacitorHttp');
+  TEM_FS   = nativo && existe('Filesystem');
+
+  const nucleos = navigator.hardwareConcurrency || 4;
+  // Celular tem nucleos rapidos e lentos. Usar todos faz os rapidos esperarem
+  // pelos lentos a cada passo, e o conjunto anda na velocidade do mais lento.
+  // Em 8 nucleos, 4 costuma render mais que 6.
+  const sel = $('thr'); const bom = nucleos >= 8 ? 4 : Math.max(1, nucleos-1);
+  for(let n=1; n<=nucleos; n++){
+    const o=document.createElement('option');
+    o.value=n; o.textContent=n+(n===bom?' (recomendado)':''); sel.appendChild(o);
+  }
+  sel.value = ler('threads', String(bom));
+  sel.onchange = () => guardar('threads', sel.value);
+  $('ctx').value = ler('ctx','2048');
+  $('ctx').onchange = () => guardar('ctx', $('ctx').value);
+
+  // crossOriginIsolated e o que decide se o WebAssembly pode usar mais
+    // de uma thread. Medido publicamente: 0,9 contra 9,6 tok/s. Por isso
+    // aparece aqui e, quando falta, tambem na tela.
+    const isolado = !!self.crossOriginIsolated;
+    $('info').textContent =
+      'plataforma : ' + (nativo ? cap.getPlatform() : 'navegador') + '\n' +
+      'núcleos    : ' + nucleos + '\n' +
+      'isolamento : ' + (isolado ? 'sim — várias threads'
+                                 : 'NÃO — uma thread só') + '\n' +
+      'llama.cpp  : ' + (existe('LlamaCpp') ? 'WebAssembly (wllama)' : 'ausente');
+
+    if(!isolado){
+      log('ATENÇÃO: página não isolada — o WebAssembly fica em uma thread só. ' +
+          'Abra pelo servidor.py, que manda os cabeçalhos COOP/COEP.');
+    }
+
+  if(!LLAMA || !existe('LlamaCpp')){
+    estadoTopo('bad', nativo?'plugin não encontrado':'abra pelo APK');
+    log('LlamaCpp ausente');
+  }else{
+    estadoTopo('', 'nenhum modelo carregado');
+    log('plugin pronto · rede nativa ' + (TEM_HTTP?'sim':'não') + ' · arquivos ' + (TEM_FS?'sim':'não'));
+    procurarLocais(true);
+    const ultimo = ler('ultimo-modelo','');
+    if(ultimo){
+      CAMINHO = ultimo;
+      $('bt-carregar').disabled = false;
+      NOME_CARREGADO = ultimo.split('/').pop().replace(/\.gguf$/i,'');
+      $('nome-modelo').textContent = NOME_CARREGADO;
+      estadoTopo('warn','recarregando o último modelo…');
+      log('recarregando sozinho: ' + ultimo);
+      carregarModelo().catch(() => {});
+    }
+  }
+  if(!recuperarConversa()) pintarVazio();
+  ajustarAltura();
+}
+if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
+else iniciar();
+</script>
+</body>
+</html>
