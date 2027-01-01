@@ -107,6 +107,23 @@
         }
       };
 
+      /* TETO DO WEBASSEMBLY. Uma instancia wasm tem 4 GB de memoria. O
+         wllama 4 consegue espalhar um modelo maior por varias instancias,
+         mas isso depende de recursos que este app nao carrega: ou o JSPI
+         do navegador, ou o build de compatibilidade, que tem 16 MB e foi
+         deixado de fora de proposito -- ele existiria para rodar modelos
+         que uma maquina de 8 GB nao roda bem de qualquer forma.
+
+         Sem o aviso, um arquivo de 4,4 GB falha no meio da carga com uma
+         mensagem de memoria que nao explica nada. Melhor dizer antes. */
+      const tam = Number(params.tamanho) || 0;
+      if(tam > 3.5e9){
+        throw new Error(
+          'este modelo tem ' + (tam/1073741824).toFixed(1) + ' GB e nao cabe numa ' +
+          'instancia WebAssembly, que tem teto de 4 GB. Escolha uma versao menor ' +
+          'do mesmo modelo -- num computador de 8 GB de RAM, ate cerca de 2 GB.');
+      }
+
       const caminho = params.model;
       if(ehBlob(caminho)){
         const b = blobs.get(caminho);

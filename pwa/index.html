@@ -468,7 +468,7 @@ const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em portuguê
    jeito; listar todas e mais barato do que acertar a do modelo da vez. */
 const PARADAS = ['<end_of_turn>','<|im_end|>','<|eot_id|>','<|end|>','</s>',
                  '<|endoftext|>','<start_of_turn>','\nUsuário:','\nUser:'];
-let NOME_CARREGADO = '', MODO_CTX = '';
+let NOME_CARREGADO = '', MODO_CTX = '', TAM_ESCOLHIDO = 0;
 const ID_CONTEXTO = 1;
 const MENSAGENS = [];
 
@@ -1456,6 +1456,7 @@ function irPara(id){
   setTimeout(()=>c.classList.remove('destaque'), 2200);
 }
 function usarRemoto(url, nome, tam){
+  TAM_ESCOLHIDO = tam || 0;
   ESCOLHIDO = { url, file:nome, size:tam||0 }; CAMINHO = null;
   $('escolhido').textContent = nome + (tam?' · '+gb(tam):'') + ' — toque em Baixar';
   $('escolhido').className = 'nota bom';
@@ -1466,7 +1467,7 @@ function usarRemoto(url, nome, tam){
   irPara('cartao-baixar');
 }
 function usarLocal(caminho, nome, tam){
-  CAMINHO = caminho; ESCOLHIDO = null;
+  CAMINHO = caminho; ESCOLHIDO = null; TAM_ESCOLHIDO = tam || 0;
   $('estado-modelo').textContent = (nome||caminho) + (tam?' · '+gb(tam):'') + ' — pronto para carregar';
   $('estado-modelo').className = 'nota bom';
   $('bt-baixar').disabled = true;
@@ -1913,7 +1914,7 @@ $('modelo-arquivo').addEventListener('change', async e => {
    atencao). Entao ha dois conjuntos: o rapido e o seguro. Se o rapido
    falhar, o seguro entra sozinho e o registro diz qual venceu. */
 function paramsContexto(rapido, nThreads, nCtx){
-  const base = { model:CAMINHO, n_ctx:nCtx, n_threads:nThreads,
+  const base = { model:CAMINHO, tamanho:TAM_ESCOLHIDO, n_ctx:nCtx, n_threads:nThreads,
     // mmap deixa o sistema paginar os pesos aos poucos, em vez de exigir
     // tudo de uma vez: e o que torna possivel num aparelho ocupado.
     use_mmap:true, use_mlock:false, n_gpu_layers:0, ctx_shift:true,
