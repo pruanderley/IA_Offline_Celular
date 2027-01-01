@@ -625,11 +625,15 @@ async function enviar(){
   GERANDO = true; CANCELADO = false;
   $('bt-enviar').textContent='■'; $('bt-enviar').classList.add('parar');
   const t0 = Date.now();
-  let saiu = '';
+  let saiu = '', primeiroToken = 0;
   const aoToken = ev => {
     if(CANCELADO) return;
     const tk = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
     if(!tk) return;
+    // O instante da primeira palavra separa a conta em duas: o que custa
+    // antes de comecar (ler o prompt) e o que custa por palavra depois.
+    // Sem essa divisao, 17s e so um numero sem culpado.
+    if(!primeiroToken) primeiroToken = Date.now();
     saiu += tk;
     // Rede de seguranca: quando o fim do turno vem como texto em vez de token
     // especial, cortar aqui e interromper evita gerar centenas de tokens que
@@ -682,10 +686,16 @@ async function enviar(){
     const toks = r.tokens_predicted || 0;
     // O plugin nem sempre devolve o ritmo; com tokens e tempo na mao, a conta
     // e trivial e o numero e o que interessa.
-    const porSeg = tm.predicted_per_second || (toks && seg ? toks/seg : 0);
-    encerrar(txt, (porSeg ? porSeg.toFixed(1)+' tok/s · ' : '') + toks + ' tokens · ' + seg.toFixed(1) + 's');
-    log('gerou ' + toks + ' tokens em ' + seg.toFixed(1) + 's' +
-        (porSeg ? ' (' + porSeg.toFixed(1) + ' tok/s)' : ''));
+    const antes = primeiroToken ? (primeiroToken - t0)/1000 : 0;
+    const depois = primeiroToken ? (Date.now() - primeiroToken)/1000 : seg;
+    const porSeg = (toks > 1 && depois > 0) ? (toks - 1)/depois
+                 : (tm.predicted_per_second || (toks && seg ? toks/seg : 0));
+    encerrar(txt, (antes ? antes.toFixed(1) + 's até a 1ª palavra · ' : '') +
+      (porSeg ? porSeg.toFixed(1) + ' tok/s depois · ' : '') +
+      toks + ' tokens · ' + seg.toFixed(1) + 's');
+    log('prompt ' + (r.tokens_evaluated || '?') + ' tokens · ' +
+        antes.toFixed(1) + 's até a 1ª palavra · ' +
+        toks + ' gerados em ' + depois.toFixed(1) + 's (' + porSeg.toFixed(1) + ' tok/s)');
   }catch(e){
     if(!CANCELADO){ encerrar(saiu, 'falhou: ' + e.message); log('erro ao gerar: ' + e.message); }
   }
