@@ -26,6 +26,55 @@ carregar, aparência, diagnóstico — mora na folha de ajustes, no ⋮.
 - Carrega o modelo e o recarrega sozinho ao reabrir o app.
 - Responde em fluxo, palavra por palavra, e mostra no fim quanto tempo levou
   até a primeira palavra e quantos tokens por segundo depois dela.
+- Aceita **vários anexos** de uma vez: texto de todo tipo, **PDF** (pelo
+  PDF.js, que vive em `www/vendor` e só é carregado quando o primeiro PDF
+  chega) e **imagem** — esta só com um modelo de visão e o seu projetor
+  carregados em Ajustes › Visão, porque um modelo de texto aceita a imagem
+  e inventa a resposta.
+- Mostra a resposta em **Markdown**: títulos, listas, negrito, citações e
+  blocos de código com botão de copiar.
+
+## A janela da conversa
+
+Aqui estava o motivo de até um “bom dia” custar caro.
+
+O plugin guarda o cache da atenção e só reprocessa o que mudou no **começo**
+do prompt — é o `common_part()` do `cap-completion.cpp`. O código mandava
+`messages: slice(-8)`, uma janela deslizante. Parece barato e é o contrário:
+na nona mensagem a primeira sai da janela, o começo do prompt muda, e o cache
+inteiro vira lixo. Dali em diante **toda** mensagem custa como se fosse a
+primeira, por mais curta que seja.
+
+Agora o corte só anda para a frente, e quando anda, descarta metade do
+histórico de uma vez. Medido numa conversa de 25 trocas: o início do prompt
+mudava 21 vezes em 24 mensagens; passou a mudar 6 — e a janela ainda carrega
+mais histórico do que as 8 mensagens fixas de antes.
+
+Junto com isso, três parâmetros do `initContext` que não estavam em uso:
+`flash_attn`, `cache_type_k/v` em `q8_0` (metade da memória do `f16`) e
+`ctx_shift`. Nem todo modelo aceita o `flash_attn`, então há dois conjuntos:
+se o rápido falhar, o seguro entra sozinho e o estado do modelo diz qual
+pegou.
+
+## O Markdown é escrito à mão, de propósito
+
+O renderizador **nunca** usa `innerHTML`: cria nó a nó e todo texto entra por
+`textContent`. Não há por onde o modelo, um PDF anexado ou o nome de um
+repositório do Hugging Face injetarem HTML na tela. Uma biblioteca traria o
+`innerHTML` de volta junto com um sanitizador para consertar depois; não
+precisar de sanitizador é melhor do que ter um.
+
+## Ícones
+
+O desenho está em `.github/desenhar-icones.py`, com as medidas escritas em
+vez de adivinhadas num editor; os PNG ficam em `assets/`. Como o
+`cap add android` refaz a pasta `android/` a cada compilação, o workflow roda
+o `@capacitor/assets` **depois** dele, toda vez — senão o APK sai com o
+robozinho verde padrão.
+
+A marca cabe dentro de 62% do lado porque o ícone adaptativo do Android só
+garante os 66% centrais: fora disso, as pernas do chip seriam cortadas em
+metade dos aparelhos.
 
 ## Limites reais, medidos antes de começar
 
