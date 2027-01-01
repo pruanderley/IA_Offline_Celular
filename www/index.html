@@ -258,7 +258,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 <div id="anexo-fora"></div>
 <div class="envio">
   <button class="clipe" id="bt-anexar" aria-label="Anexar arquivo">📎</button>
-  <textarea id="entrada" rows="1" placeholder="Escreva aqui…" enterkeyhint="send"></textarea>
+  <textarea id="entrada" rows="1" placeholder="Escreva aqui…" enterkeyhint="enter"></textarea>
   <button id="bt-enviar" aria-label="Enviar">↑</button>
 </div>
 <input type="file" id="arquivo" multiple hidden
@@ -882,9 +882,13 @@ function ajustarAltura(){
   t.style.height = Math.min(140, t.scrollHeight) + 'px';
 }
 $('entrada').addEventListener('input', ajustarAltura);
-$('entrada').addEventListener('keydown', e => {
-  if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); enviar(); }
-});
+/* O Enter do teclado quebra a linha; quem envia e o botao azul.
+   Era o contrario, e num celular isso custa caro: a tecla de enviar fica
+   colada na de espaco, e um toque torto despachava a mensagem pela metade.
+   Escrever dois paragrafos era impossivel.
+   O enterkeyhint do textarea tambem mudou de 'send' para 'enter', senao o
+   Android continuaria desenhando uma seta de enviar numa tecla que agora
+   quebra linha. */
 
 /* ===================== a janela da conversa =====================
 
