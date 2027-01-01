@@ -394,7 +394,7 @@ const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em portuguê
    jeito; listar todas e mais barato do que acertar a do modelo da vez. */
 const PARADAS = ['<end_of_turn>','<|im_end|>','<|eot_id|>','<|end|>','</s>',
                  '<|endoftext|>','<start_of_turn>','\nUsuário:','\nUser:'];
-let NOME_CARREGADO = '';
+let NOME_CARREGADO = '', MODO_CTX = '';
 const ID_CONTEXTO = 1;
 const MENSAGENS = [];
 
@@ -514,8 +514,9 @@ async function medirThreads(){
   for(const n of tentar){
     try{
       await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
-      await LLAMA.initContext({ contextId: ID_CONTEXTO,
-        params:{ model:CAMINHO, n_ctx:ctx, n_threads:n, use_mmap:true, use_mlock:false, n_gpu_layers:0 } });
+      // Os mesmos parametros do uso normal: medir com outros daria um numero
+      // que nao se repete depois.
+      await abrirContexto(n, ctx);
       await LLAMA.completion({ contextId: ID_CONTEXTO, params:{ prompt:'oi', n_predict:1, temperature:0 } });
       const t0 = Date.now();
       const r = await LLAMA.completion({ contextId: ID_CONTEXTO,
@@ -532,8 +533,7 @@ async function medirThreads(){
     log('melhor: ' + melhor.n + ' threads, ' + melhor.taxa.toFixed(1) + ' tok/s — já deixei escolhido');
     estadoTopo('ok','pronto · ' + melhor.n + ' threads');
     await LLAMA.releaseContext({ contextId: ID_CONTEXTO });
-    await LLAMA.initContext({ contextId: ID_CONTEXTO,
-      params:{ model:CAMINHO, n_ctx:ctx, n_threads:melhor.n, use_mmap:true, use_mlock:false, n_gpu_layers:0 } });
+    await abrirContexto(melhor.n, ctx);
   }
   log('--- fim da medição ---');
 }
@@ -621,7 +621,9 @@ function bolha(papel, texto){
   excluir.onclick = ev => {
     ev.stopPropagation();
     const i = Number(d.dataset.indice);
-    if(!Number.isNaN(i) && MENSAGENS[i]) MENSAGENS.splice(i, 1);
+    // Tirar uma mensagem do meio quebra o prefixo de qualquer jeito, entao
+    // nao ha cache a preservar: o corte volta ao comeco.
+    if(!Number.isNaN(i) && MENSAGENS[i]){ MENSAGENS.splice(i, 1); CORTE = 0; }
     d.remove(); reindexar(); guardarConversa();
     if(!MENSAGENS.length) pintarVazio();
   };
@@ -673,6 +675,43 @@ $('entrada').addEventListener('input', ajustarAltura);
 $('entrada').addEventListener('keydown', e => {
   if(e.key === 'Enter' && !e.shiftKey){ e.preventDefault(); enviar(); }
 });
+
+/* ===================== a janela da conversa =====================
+
+   Aqui estava o motivo de "bom dia" custar caro.
+
+   O plugin guarda o cache da atencao e so reprocessa o que mudou no COMECO
+   do prompt — e o  common_part()  da linha 178 do cap-completion.cpp. Com o
+   comeco intacto, uma mensagem curta custa os tokens dela e mais nada.
+
+   O codigo mandava  slice(-8) : uma janela deslizante. Parece barato e e o
+   contrario. Na nona mensagem a primeira sai da janela, o comeco do prompt
+   muda, e o cache inteiro vira lixo: a conversa toda e reprocessada. Na
+   decima, de novo. A partir dali TODA mensagem custa como se fosse a
+   primeira, por mais curta que seja.
+
+   Agora o corte so anda para a frente, e quando anda, anda de uma vez:
+   descarta metade do historico em vez de uma mensagem. O reprocessamento
+   passa a ser ocasional, em vez de constante. */
+let CORTE = 0;
+function janelaDeMensagens(){
+  const uteis = MENSAGENS.filter(m => m.content);
+  // O limite do contexto e em tokens, e contar token aqui exigiria chamar o
+  // nativo a cada letra. Tres caracteres por token erra para o lado seguro
+  // em portugues.
+  const reserva = Number($('limite').value) + 400;   // resposta + molde + sistema
+  const cabe = Math.max(512, Number($('ctx').value) - reserva) * 3;
+  if(CORTE > uteis.length) CORTE = 0;
+  const soma = de => uteis.slice(de).reduce((t,m) => t + m.content.length, 0);
+  let tamanho = soma(CORTE);
+  while(tamanho > cabe && CORTE < uteis.length - 1){
+    CORTE = Math.min(CORTE + Math.max(1, Math.ceil((uteis.length - CORTE) / 2)),
+                     uteis.length - 1);
+    tamanho = soma(CORTE);
+    log('hist\u00f3rico cortado: come\u00e7ando da mensagem ' + (CORTE+1) + ' de ' + uteis.length);
+  }
+  return uteis.slice(CORTE);
+}
 
 async function enviar(){
   if(GERANDO){ parar(); return; }
@@ -769,7 +808,7 @@ async function enviar(){
     const r = await LLAMA.chat({
       contextId: CTXID,
       system: ($('sistema').value || SISTEMA_PADRAO),
-      messages: MENSAGENS.filter(m => m.content).slice(-8).map(m => ({ role:m.role, content:m.content })),
+      messages: janelaDeMensagens().map(m => ({ role:m.role, content:m.content })),
       params: Object.assign({
         n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
         stop: PARADAS, emit_partial_completion: true
@@ -1084,7 +1123,7 @@ $('projetor-arquivo').addEventListener('change', async e => {
 
 /* ---------- nova conversa ---------- */
 function novaConversa(){
-  MENSAGENS.length = 0; tirarAnexo();
+  MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
   try{ localStorage.removeItem('conversa'); }catch(e){}
   pintarVazio(); abrirMenu(false);
   log('conversa nova');
@@ -1659,19 +1698,75 @@ $('modelo-arquivo').addEventListener('change', async e => {
 });
 
 /* ===================== carregar ===================== */
+
+/* Os parametros do contexto, num lugar so. Tres deles nao estavam sendo
+   usados e sao de graca:
+
+   flash_attn      atencao em um passo so, em vez de materializar a matriz
+                   inteira. Menos memoria e menos ida e volta a RAM, que e
+                   o gargalo real num celular.
+   cache_type_k/v  o cache de atencao em q8_0 ocupa metade do f16. Num
+                   aparelho de 8 GB isso e a diferenca entre caber e o
+                   sistema matar o app. A quantizacao do V depende da
+                   flash_attn, por isso andam juntas.
+   ctx_shift       quando o contexto enche, descarta o comeco e segue, em
+                   vez de reprocessar tudo.
+
+   Nem todo modelo aceita flash_attn (depende do tamanho das cabecas de
+   atencao). Entao ha dois conjuntos: o rapido e o seguro. Se o rapido
+   falhar, o seguro entra sozinho e o registro diz qual venceu. */
+function paramsContexto(rapido, nThreads, nCtx){
+  const base = { model:CAMINHO, n_ctx:nCtx, n_threads:nThreads,
+    // mmap deixa o sistema paginar os pesos aos poucos, em vez de exigir
+    // tudo de uma vez: e o que torna possivel num aparelho ocupado.
+    use_mmap:true, use_mlock:false, n_gpu_layers:0, ctx_shift:true,
+    // Sem isto o nativo carrega em silencio e a tela fica parada dizendo
+    // "carregando" por um minuto, sem dizer se anda ou travou.
+    use_progress_callback:true };
+  if(!rapido) return base;
+  return Object.assign(base, { flash_attn:true, cache_type_k:'q8_0', cache_type_v:'q8_0' });
+}
+
+/* Tenta o conjunto rapido; caindo, usa o seguro. Devolve o que o
+   initContext respondeu mais qual conjunto pegou. */
+async function abrirContexto(nThreads, nCtx, aoDizer){
+  try{
+    const r = await LLAMA.initContext({ contextId: ID_CONTEXTO,
+      params: paramsContexto(true, nThreads, nCtx) });
+    return { r, modo:'r\u00e1pido' };
+  }catch(e){
+    if(aoDizer) aoDizer('este modelo n\u00e3o aceita o modo r\u00e1pido, usando o seguro\u2026');
+    log('modo r\u00e1pido recusado (' + e.message + '), tentando o seguro');
+    const r = await LLAMA.initContext({ contextId: ID_CONTEXTO,
+      params: paramsContexto(false, nThreads, nCtx) });
+    return { r, modo:'seguro' };
+  }
+}
 async function carregarModelo(){
   if(!CAMINHO || !LLAMA) return;
   estadoTopo('warn','carregando o modelo…');
   await ocupado('bt-carregar','carregando…', async () => {
     const t0 = Date.now();
+    let ouvindo = null;
     try{
-      const ctx = await prazo(LLAMA.initContext({
-        contextId: ID_CONTEXTO,
-        params: { model:CAMINHO, n_ctx:Number($('ctx').value), n_threads:Number($('thr').value),
-          // mmap deixa o sistema paginar os pesos aos poucos, em vez de exigir
-          // tudo de uma vez: e o que torna possivel num aparelho ocupado.
-          use_mmap:true, use_mlock:false, n_gpu_layers:0 }
-      }), 240000, 'carregar o modelo');
+      // O nativo avisa de quanto em quanto enquanto le os pesos. Mostrar isso
+      // e a diferenca entre "esta carregando" e "travou".
+      try{
+        ouvindo = await LLAMA.addListener('@LlamaCpp_onInitContextProgress', ev => {
+          if(!ev || ev.contextId !== ID_CONTEXTO) return;
+          // Alguns builds mandam 0 a 1, outros 0 a 100.
+          const p = Number(ev.progress) || 0;
+          const pc = Math.max(0, Math.min(100, Math.round(p <= 1 ? p * 100 : p)));
+          estadoTopo('warn', 'carregando o modelo\u2026 ' + pc + '%');
+          $('estado-modelo').textContent = 'Lendo os pesos: ' + pc + '%';
+        });
+      }catch(e){}
+      const aberto = await prazo(
+        abrirContexto(Number($('thr').value), Number($('ctx').value),
+                      m => estadoTopo('warn', m)),
+        240000, 'carregar o modelo');
+      const ctx = aberto.r;
+      MODO_CTX = aberto.modo;
       CTXID = ID_CONTEXTO;
       // use_mmap deixa os pesos serem lidos do armazenamento sob demanda, e
       // quem paga essa leitura e a primeira geracao — 18s para responder
@@ -1702,7 +1797,8 @@ async function carregarModelo(){
       const nt = Number($('thr').value);
       estadoTopo('ok','pronto · ' + nt + (nt === 1 ? ' thread' : ' threads'));
       $('estado-modelo').textContent = 'Carregado em ' + seg + 's' +
-        (d.nParams ? ' · ' + (d.nParams/1e9).toFixed(2) + 'B parâmetros' : '');
+        (d.nParams ? ' · ' + (d.nParams/1e9).toFixed(2) + 'B parâmetros' : '') +
+        ' · modo ' + MODO_CTX;
       $('estado-modelo').className = 'nota bom';
       $('bt-descarregar').disabled = false;
       // Guardar qual modelo estava carregado: fechar o app e ter que achar o
@@ -1716,6 +1812,8 @@ async function carregarModelo(){
       $('estado-modelo').textContent = 'Falhou: ' + e.message;
       $('estado-modelo').className = 'nota ruim';
       log('erro ao carregar: ' + e.message);
+    }finally{
+      if(ouvindo){ try{ await ouvindo.remove(); }catch(e){} }
     }
   });
 }
