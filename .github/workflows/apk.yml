@@ -69,11 +69,6 @@ jobs:
           echo "permissoes no manifesto:"
           grep -o 'android.permission.[A-Z_]*' "$M" | sort -u
 
-      # O plugin compila o llama.cpp com -march=armv8-a e CPU_GENERIC, ou seja,
-      # ARM basico e kernels genericos em C: sem o produto escalar (dotprod)
-      # que todo chip de 2018 em diante tem. E a diferenca entre arrastar e
-      # andar. armv8.2-a+dotprod+fp16 e seguro para Cortex-A55/A75 e tudo
-      # acima; i8mm fica de fora de proposito, porque exige nucleos de 2021+.
       # O plugin compila o llama.cpp com -march=armv8-a e CPU_GENERIC: ARM basico
       # e kernels genericos em C, sem o produto escalar que todo chip de 2018 em
       # diante tem. E a diferenca entre arrastar e andar.
@@ -113,6 +108,56 @@ jobs:
       - name: Ligar o baixador do Android
         run: python3 .github/baixador-android.py
 
+      # ============================================================
+      # ASSINATURA E VERSAO
+      #
+      # Sem este passo, duas coisas quebram a atualizacao do app:
+      #
+      # 1. O runner do GitHub e descartavel. Sem signingConfig, o Gradle
+      #    gera um ~/.android/debug.keystore NOVO a cada execucao, com
+      #    chave aleatoria. O Android so instala por cima de um app se a
+      #    assinatura for a mesma - entao cada APK vira uma instalacao
+      #    separada, e quem ja tem o app precisa DESINSTALAR para trocar
+      #    de versao. Desinstalar apaga o modelo baixado: 1,6 GB de novo.
+      #
+      # 2. O  android/  e apagado e refeito aqui pelo  cap add android ,
+      #    e o modelo do Capacitor traz versionCode 1 fixo. Todos os APKs
+      #    se anunciam como 1.0, por mais que o arquivo se chame v12.
+      # ============================================================
+      - name: Assinar e versionar
+        env:
+          CHAVE:       ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          SENHA_LOJA:  ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS:       ${{ secrets.ANDROID_KEY_ALIAS }}
+          SENHA_ALIAS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -e
+          if [ -z "$CHAVE" ] || [ -z "$SENHA_LOJA" ] || [ -z "$ALIAS" ] || [ -z "$SENHA_ALIAS" ]; then
+            echo "ERRO: faltam os secrets da chave de assinatura."
+            echo "Precisa dos quatro: ANDROID_KEYSTORE_BASE64,"
+            echo "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e"
+            echo "ANDROID_KEY_PASSWORD. O LEIA-ME explica como gerar."
+            exit 1
+          fi
+
+          G=android/app/build.gradle
+
+          # A versao vem do numero da execucao: sempre crescente, nunca repete.
+          sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" "$G"
+          sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/' "$G"
+          grep -q "versionCode ${{ github.run_number }}" "$G" || { echo "ERRO: versionCode nao trocou"; exit 1; }
+
+          echo "$CHAVE" | base64 -d > android/app/chave.jks
+          test -s android/app/chave.jks || { echo "ERRO: keystore vazia (base64 invalido?)"; exit 1; }
+
+          # As senhas entram por variavel de ambiente: escreve-las no
+          # build.gradle as deixaria no log do proprio Actions.
+          python3 .github/assinar-gradle.py "$G"
+
+          grep -q 'signingConfig signingConfigs.release' "$G" || { echo "ERRO: release sem signingConfig"; exit 1; }
+          echo "--- assinatura e versao ---"
+          grep -nE 'versionCode|versionName|signingConfig|storeFile' "$G"
+
       - name: Mostrar a configuracao que sera compilada
         run: |
           echo "--- variables.gradle ---"; cat android/variables.gradle || true
@@ -120,18 +165,36 @@ jobs:
           ls node_modules/@capacitor node_modules | grep -iE "llama|filesystem" || true
 
       - name: Compilar o APK
+        env:
+          SENHA_LOJA:  ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ALIAS:       ${{ secrets.ANDROID_KEY_ALIAS }}
+          SENHA_ALIAS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           cd android
           chmod +x gradlew
-          ./gradlew assembleDebug --stacktrace --no-daemon
+          # release, e nao debug: o build de debug marca o app como
+          # depuravel, e qualquer PC com adb le os dados de dentro dele.
+          # O modelo do Capacitor ja vem com minifyEnabled false no
+          # release, entao o R8 nao remove as classes JNI do llama.cpp.
+          ./gradlew assembleRelease --stacktrace --no-daemon
 
       - name: Renomear
         id: apk
         run: |
           set -e
-          cp android/app/build/outputs/apk/debug/app-debug.apk "IA-Offline-v${{ github.run_number }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "IA-Offline-v${{ github.run_number }}.apk"
           echo "nome=IA-Offline-v${{ github.run_number }}.apk" >> $GITHUB_OUTPUT
           ls -lh "IA-Offline-v${{ github.run_number }}.apk"
+
+      # A impressao digital tem que ser a MESMA em toda versao. Se mudar,
+      # ninguem consegue atualizar - entao ela vai para o log, para poder
+      # ser comparada entre uma execucao e outra.
+      - name: Mostrar a impressao digital da assinatura
+        run: |
+          set -e
+          APK="IA-Offline-v${{ github.run_number }}.apk"
+          AS=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | tail -1)
+          "$AS" verify --print-certs "$APK" | grep -i 'SHA-256' || true
 
       - uses: actions/upload-artifact@v4
         with:
