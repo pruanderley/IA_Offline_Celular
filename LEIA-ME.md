@@ -132,6 +132,38 @@ de verdade — mais simples e mais rápido.
 Rode o `pwa\iniciar.bat`. A própria tela diz, no diagnóstico dos Ajustes,
 se o isolamento pegou.
 
+### O formato do pedaço do stream
+
+Vale anotar porque custou caro: o `.d.ts` do wllama descreve
+`ChatCompletionChunk` com um campo `content`, e **não é isso que chega no
+`onData`**. O que chega é o pedaço cru que o llama.cpp devolve, no formato
+da OpenAI:
+
+```
+choices[0].delta.content     numa conversa
+choices[0].text              numa completion bruta
+```
+
+Lendo `c.content`, o resultado era sempre `undefined`: o modelo respondia
+inteiro e a resposta era jogada fora na entrada da ponte. O sintoma na tela
+era "(sem resposta)" com zero tokens. A ponte agora lê as quatro formas.
+
+### Por que o build de compatibilidade **não** está aqui
+
+Acima de 2,5 GB (`RPC_CONFIG.autoMinSize`) o wllama espalha o modelo por
+várias instâncias WebAssembly, e esse caminho exige **JSPI** no navegador
+ou o build de compatibilidade, que tem 17 MB.
+
+Todo Chrome e Edge atual tem JSPI — dá para conferir no próprio
+diagnóstico dos Ajustes, que mostra JSPI, SIMD relaxado e se dá para
+espalhar. Por isso os 17 MB ficaram de fora: seriam peso permanente no
+repositório para cobrir um caso que não acontece nesta máquina.
+
+Se um dia fizer falta — um navegador antigo, ou o diagnóstico dizendo
+`JSPI: não` — é uma linha: `npm pack @wllama/wllama-compat`, pôr o `.wasm`
+em `pwa/vendor/wllama/` e trocar o `setCompat(null)` do `ponte.js` pelo
+caminho local.
+
 ### O que não atravessa
 
 A visão (o wllama carrega o projetor, mas a passagem de imagem ainda não

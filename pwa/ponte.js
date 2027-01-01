@@ -77,6 +77,36 @@
 
   const ehBlob = c => typeof c === 'string' && c.startsWith('arquivo:');
 
+  /* O QUE ESTE NAVEGADOR CONSEGUE FAZER
+
+     Os numeros vem do proprio wllama (RPC_CONFIG, no index.js dele):
+
+       autoMinSize   2,5 GB  abaixo disso cabe numa instancia so
+       mainMemMax    3,5 GB  acima disso ele espalha por workers de RPC
+       singleThread  4 GB    sem varias threads, falha acima disso
+
+     Espalhar por workers exige JSPI no navegador OU o build de
+     compatibilidade. Este app nao carrega o compat -- sao 17 MB, e todo
+     Chrome e Edge atual tem JSPI -- entao o que manda aqui e o JSPI.
+
+     Por isso o veto nao e mais um numero fixo. Ele era 3,5 GB sempre, e
+     isso barrava modelos que funcionam neste navegador. */
+  function capacidades(){
+    const jspi = typeof WebAssembly !== 'undefined' && !!WebAssembly.Suspending;
+    const simd = (() => {
+      try{
+        return WebAssembly.validate(new Uint8Array([
+          0,97,115,109,1,0,0,0,1,5,1,96,0,1,123,3,2,1,0,10,15,1,13,0,
+          65,0,253,15,65,0,253,15,253,128,2,11]));
+      }catch(e){ return false; }
+    })();
+    const varias = !!self.crossOriginIsolated && typeof SharedArrayBuffer !== 'undefined';
+    // Espalhar por workers precisa das duas coisas.
+    const espalha = varias && jspi;
+    const teto = espalha ? Infinity : (varias ? 3.5 * 1073741824 : 3.9 * 1073741824);
+    return { jspi, simd, varias, espalha, teto };
+  }
+
   /* POR QUE ESTA FUNCAO EXISTE
 
      A primeira versao fazia  if(/abort/i.test(erro)) engolir  para ignorar
@@ -88,6 +118,47 @@
      Agora so o que NOS mandamos parar e ignorado, pela marca paradoPorNos.
      Qualquer outra coisa sobe -- e, quando e um ABORT do Emscripten, sobe
      traduzida, porque '(ABORT)' sozinho nao diz nada a ninguem. */
+  /* O TEXTO DO PEDACO.
+
+     Aqui estava o bug que calava o modelo. A ponte lia  c.content , porque
+     e isso que o .d.ts do pacote descreve em ChatCompletionChunk. Mas os
+     tipos descrevem outra coisa: o que chega no onData e o pedaco CRU que
+     o llama.cpp devolve, no formato da OpenAI. O texto mora em
+
+         choices[0].delta.content     numa conversa
+         choices[0].text              numa completion bruta
+
+     Como  c.content  era sempre undefined, nada acumulava, e a propria
+     guarda que eu tinha posto disparava dizendo que o modelo nao gerou
+     token nenhum. Ele gerava: a resposta era jogada fora na entrada.
+
+     Le-se das quatro formas de proposito. Custa nada e sobrevive a uma
+     mudanca de formato numa versao seguinte. */
+  function textoDoPedaco(c){
+    if(!c) return '';
+    const e = Array.isArray(c.choices) ? c.choices[0] : null;
+    if(e){
+      if(e.delta && typeof e.delta.content === 'string') return e.delta.content;
+      if(typeof e.text === 'string') return e.text;
+      if(e.message && typeof e.message.content === 'string') return e.message.content;
+    }
+    if(typeof c.content === 'string') return c.content;
+    if(typeof c.text === 'string') return c.text;
+    return '';
+  }
+
+  /* Quantos tokens, e a que velocidade -- pelo que o motor mede, e nao
+     pelo relogio do JavaScript dividido por uma estimativa. */
+  function medidas(c){
+    if(!c) return null;
+    const u = c.usage || {};
+    const t = c.timings || {};
+    const toks = Number(u.completion_tokens) || Number(t.predicted_n) || 0;
+    const porSeg = Number(t.predicted_per_second) ||
+      (t.predicted_ms && toks ? toks / (t.predicted_ms / 1000) : 0);
+    return toks ? { toks, porSeg } : null;
+  }
+
   function traduzir(e){
     const m = String((e && e.message) || e || '');
     if(/\bABORT\b|out of memory|OOM|memory access out of bounds|Cannot enlarge memory/i.test(m)){
@@ -154,12 +225,16 @@
 
          Sem o aviso, um arquivo de 4,4 GB falha no meio da carga com uma
          mensagem de memoria que nao explica nada. Melhor dizer antes. */
+      const cap = capacidades();
       const tam = Number(params.tamanho) || 0;
-      if(tam > 3.5 * 1073741824 && !params.forcar){
+      if(tam > cap.teto && !params.forcar){
+        const g = (tam/1073741824).toFixed(1);
         throw new Error(
-          'este modelo tem ' + (tam/1073741824).toFixed(1) + ' GB e nao cabe numa ' +
-          'instancia WebAssembly, que tem teto de 4 GB de endereco. Escolha uma ' +
-          'versao menor, ou marque "Tentar modelos acima do limite" nos Ajustes ' +
+          'este modelo tem ' + g + ' GB e este navegador nao consegue espalha-lo ' +
+          'por varias instancias WebAssembly' +
+          (!cap.varias ? ' porque a pagina nao esta isolada (abra pelo servidor.py)'
+                       : !cap.jspi ? ' porque falta o JSPI (atualize o navegador)' : '') +
+          '. Escolha uma versao menor, ou marque "Tentar modelos acima do limite" ' +
           'se quiser que ele tente assim mesmo.');
       }
 
@@ -217,7 +292,7 @@
           abortSignal: abortando.signal,
           stream: true,
           onData: c => {
-            const t = (c && c.content) || '';
+            const t = textoDoPedaco(c);
             if(!t) return;
             saiu += t;
             emitir('@LlamaCpp_onToken', { contextId: 1, token: t });
@@ -249,8 +324,10 @@
         if(info && info.has_chat === false) temMolde = false;
       }catch(e){}
 
+      let ultimo = null;
       const aoPedaco = c => {
-        const t = (c && c.content) || '';
+        ultimo = c;
+        const t = textoDoPedaco(c);
         if(!t) return;
         saiu += t; pedacos++;
         emitir('@LlamaCpp_onToken', { contextId: 1, token: t });
@@ -287,15 +364,17 @@
       }finally{ abortando = null; paradoPorNos = false; }
 
       const seg = (Date.now() - t0) / 1000;
-      // pedacos conta as chamadas do stream, que e mais proximo do numero
-      // real de tokens do que dividir caracteres por 3,5.
-      const toks = pedacos || (saiu ? Math.max(1, Math.round(saiu.length / 3.5)) : 0);
+      // O motor mede melhor que o relogio do JavaScript. Quando ele nao
+      // informa, o numero de pedacos do stream e a melhor aproximacao.
+      const m = medidas(ultimo);
+      const toks = (m && m.toks) || pedacos ||
+                   (saiu ? Math.max(1, Math.round(saiu.length / 3.5)) : 0);
       if(!saiu && !paradoPorNos){
         throw new Error('o modelo carregou mas nao gerou nenhum token' +
           (temMolde ? '' : ' (este arquivo nao traz molde de conversa)') + '.');
       }
       return { text: saiu, tokens_predicted: toks,
-               timings: { predicted_per_second: seg ? toks / seg : 0 } };
+               timings: { predicted_per_second: (m && m.porSeg) || (seg ? toks / seg : 0) } };
     },
 
     // Visao: o wllama tem suporte a modalidade, mas depende do modelo
@@ -403,6 +482,7 @@
     // O navegador so libera SharedArrayBuffer com COOP/COEP. Saber disso
     // ANTES de carregar um modelo evita a pessoa esperar dez minutos por
     // uma resposta que seria dez vezes mais rapida com o servidor certo.
-    isolado(){ return !!self.crossOriginIsolated; }
+    isolado(){ return !!self.crossOriginIsolated; },
+    capacidades
   };
 })();

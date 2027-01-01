@@ -412,7 +412,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
      pedir um endereco novo para o ponte.js e o cache antigo nao tem
      resposta. Mudar este numero a cada correcao da ponte e a garantia de
      que ela chega. -->
-<script src="ponte.js?v=3"></script>
+<script src="ponte.js?v=4"></script>
 <script>
 /* ===========================================================================
    IA Off Celular — conversa com um modelo que roda dentro do aparelho.
@@ -1497,8 +1497,14 @@ function limites(){
   const base = ram ? ram * GB : (movel ? 4.3 * GB : 7 * GB);
   let ok = base * fOk, justo = base * fJusto;
 
-  // O teto do WebAssembly e de endereco, nao de memoria disponivel.
-  const tetoWasm = naWeb ? 3.5 * GB : Infinity;
+  /* O teto do WebAssembly nao e um numero fixo: depende do que ESTE
+     navegador consegue. Com JSPI e a pagina isolada, o wllama espalha o
+     modelo por varias instancias e nao ha teto de endereco -- so o da
+     maquina. Sem isso, ha. Perguntar a ponte evita repetir a regra em
+     dois lugares e sair errado num deles. */
+  const cap = (window.PonteWeb && window.PonteWeb.capacidades)
+              ? window.PonteWeb.capacidades() : null;
+  const tetoWasm = naWeb ? (cap ? cap.teto : 3.5 * GB) : Infinity;
   justo = Math.min(justo, tetoWasm);
   ok = Math.min(ok, justo);
 
@@ -1516,7 +1522,11 @@ function pintarLimite(){
                   (L.movel ? ', telefone' : ', computador') +
                   (L.naWeb ? ', no navegador' : '');
   let t = maquina + ' → confortável até ' + g(L.ok) + ', aperta até ' + g(L.justo) + '.';
-  if(L.naWeb) t += ' O teto de ' + g(L.tetoWasm) + ' é do WebAssembly, não da máquina.';
+  // Com JSPI e a pagina isolada nao ha teto de endereco, e falar de um
+  // teto infinito so confunde.
+  if(L.naWeb && isFinite(L.tetoWasm)){
+    t += ' O teto de ' + g(L.tetoWasm) + ' é do WebAssembly, não da máquina.';
+  }
   if(L.ram === 8) t += ' O navegador não informa mais que 8 GB — se a sua máquina tem mais, marque a caixa.';
   if(forcar()) t += ' Você marcou para tentar mesmo assim.';
   const el = $('nota-limite');
@@ -2193,11 +2203,21 @@ function iniciar(){
     // de uma thread. Medido publicamente: 0,9 contra 9,6 tok/s. Por isso
     // aparece aqui e, quando falta, tambem na tela.
     const isolado = !!self.crossOriginIsolated;
+    // 'cap' ja e o Capacitor aqui em cima; este e o das capacidades.
+    const capn = (window.PonteWeb && window.PonteWeb.capacidades)
+                 ? window.PonteWeb.capacidades() : null;
+    const sn = b => b ? 'sim' : 'não';
     $('info').textContent =
       'plataforma : ' + (nativo ? cap.getPlatform() : 'navegador') + '\n' +
       'núcleos    : ' + nucleos + '\n' +
       'isolamento : ' + (isolado ? 'sim — várias threads'
                                  : 'NÃO — uma thread só') + '\n' +
+      // Quando algo falha por tamanho, a pergunta seguinte e sempre "qual
+      // peca faltou". Listar as tres evita ter que adivinhar.
+      'JSPI       : ' + (capn ? sn(capn.jspi) : '?') + '\n' +
+      'SIMD relax.: ' + (capn ? sn(capn.simd) : '?') + '\n' +
+      'espalhar   : ' + (capn ? (capn.espalha ? 'sim — sem teto de 4 GB'
+                                              : 'não — teto de ' + (capn.teto/GB).toFixed(1) + ' GB') : '?') + '\n' +
       'llama.cpp  : ' + (existe('LlamaCpp') ? 'WebAssembly (wllama)' : 'ausente');
 
     if(!isolado){
