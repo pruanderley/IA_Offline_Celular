@@ -16,6 +16,11 @@
 !www/vendor/pdf.min.mjs
 !www/vendor/pdf.worker.min.mjs
 
+# Os icones. O @capacitor/assets le daqui no build; o desenho que os gera
+# esta em .github/desenhar-icones.py.
+!assets/
+!assets/*.png
+
 !.github/
 !.github/*.py
 !.github/workflows/

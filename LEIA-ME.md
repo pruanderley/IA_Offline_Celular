@@ -1,4 +1,4 @@
-# IA Offline — Celular
+# IA Off Celular
 
 Teste de viabilidade: rodar um modelo de linguagem **dentro do aparelho**,
 sem internet e sem servidor nenhum.

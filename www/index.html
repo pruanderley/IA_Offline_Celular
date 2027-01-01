@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-<title>IA Offline</title>
+<title>IA Off Celular</title>
 <style>
 [data-tema="noite"]{ --fundo:#0d1220; --carta:#161d2e; --borda:#273349; --letra:#e6ebf5;
   --fraco:#8c9ab4; --realce:#4ade9f; --sobre-realce:#06251a; --bolha:#1e2942;
@@ -35,11 +35,17 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
 .barra{ flex:none; display:flex; align-items:center; gap:12px;
   padding:max(env(safe-area-inset-top), 26px) 14px 10px;
   background:var(--barra); border-bottom:1px solid var(--borda); }
+.selo{ flex:none; width:34px; height:34px; border-radius:10px; display:grid; place-items:center;
+  color:var(--realce); background:color-mix(in srgb, var(--realce) 12%, transparent); }
+.selo svg{ width:21px; height:21px; }
 .marca{ flex:1; min-width:0; }
 .marca b{ display:block; font-size:1rem; font-weight:650; letter-spacing:-.01em;
   white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-.marca span{ display:flex; align-items:center; gap:7px; font-size:.75rem; color:var(--fraco);
-  font-family:ui-monospace,monospace; }
+.marca span{ display:flex; align-items:center; gap:7px; font-size:.73rem; color:var(--fraco);
+  font-family:ui-monospace,monospace; min-width:0; }
+/* Nome de modelo e longo. Sem isto a linha de estado quebra em duas e
+   empurra a barra do topo para baixo. */
+.marca span span{ overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .icone{ flex:none; width:42px; height:42px; border-radius:12px; background:transparent;
   border:1px solid var(--borda); color:var(--letra); font-size:19px; line-height:1; cursor:pointer; }
 .icone:active{ background:var(--carta); }
@@ -48,14 +54,50 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
 
 /* ---------- conversa ---------- */
 #conversa{ flex:1; overflow-y:auto; overscroll-behavior:contain;
-  padding:18px 16px 8px; display:flex; flex-direction:column; gap:18px; }
+  padding:18px 16px 10px; display:flex; flex-direction:column; gap:22px; }
 .fala{ max-width:92%; }
-.fala.eu{ align-self:flex-end; background:var(--bolha); border:1px solid var(--borda);
-  border-radius:18px 18px 4px 18px; padding:11px 14px; }
+.fala.eu{ align-self:flex-end; max-width:85%; background:var(--bolha);
+  border:1px solid var(--borda); border-radius:18px 18px 5px 18px; padding:11px 15px; }
 .fala.ela{ align-self:flex-start; }
 .fala .corpo{ white-space:pre-wrap; word-wrap:break-word; }
-.fala.ela .quem{ display:block; font-size:.68rem; letter-spacing:.14em; color:var(--fraco);
-  font-family:ui-monospace,monospace; margin-bottom:6px; }
+/* O corpo formatado nao e pre-wrap: quem cuida do espaco agora sao os
+   paragrafos e as listas. */
+.fala .corpo.md{ white-space:normal; }
+.md > :first-child{ margin-top:0; } .md > :last-child{ margin-bottom:0; }
+.md p{ margin:0 0 .7em; }
+.md h2,.md h3,.md h4{ margin:1.1em 0 .45em; line-height:1.3; letter-spacing:-.01em; }
+.md h2{ font-size:1.14em; } .md h3{ font-size:1.05em; } .md h4{ font-size:1em; color:var(--fraco); }
+.md ul,.md ol{ margin:0 0 .7em; padding-left:1.35em; }
+.md li{ margin:.2em 0; }
+.md li::marker{ color:var(--realce); }
+.md strong{ font-weight:680; }
+.md s{ color:var(--fraco); }
+.md hr{ border:none; border-top:1px solid var(--borda); margin:1.1em 0; }
+.md blockquote{ margin:.6em 0; padding:.1em 0 .1em .9em;
+  border-left:2px solid var(--realce); color:var(--fraco); }
+.md code{ font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace;
+  font-size:.88em; padding:.12em .38em; border-radius:6px;
+  background:color-mix(in srgb, var(--realce) 13%, transparent); }
+/* ---------- bloco de codigo ---------- */
+.codigo{ margin:.7em 0; border:1px solid var(--borda); border-radius:12px; overflow:hidden;
+  background:var(--carta); }
+.codigo-topo{ display:flex; align-items:center; justify-content:space-between; gap:10px;
+  padding:6px 8px 6px 12px; border-bottom:1px solid var(--borda);
+  font-family:ui-monospace,monospace; font-size:.68rem; color:var(--fraco);
+  letter-spacing:.06em; text-transform:lowercase; }
+.codigo-topo button{ border:1px solid var(--borda); background:transparent; color:var(--fraco);
+  font:inherit; font-size:.68rem; padding:4px 10px; border-radius:999px; cursor:pointer; }
+.codigo-topo button:active{ color:var(--realce); border-color:var(--realce); }
+.codigo pre{ margin:0; padding:11px 12px; overflow-x:auto; white-space:pre;
+  font-family:ui-monospace,"Roboto Mono",Menlo,Consolas,monospace; font-size:.82em;
+  line-height:1.5; }
+.codigo pre::-webkit-scrollbar{ height:5px; }
+.codigo pre::-webkit-scrollbar-thumb{ background:var(--borda); border-radius:3px; }
+.fala.ela .quem{ display:flex; align-items:center; gap:7px; font-size:.66rem;
+  letter-spacing:.13em; color:var(--fraco); font-family:ui-monospace,monospace;
+  margin-bottom:7px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.fala.ela .quem::before{ content:''; flex:none; width:6px; height:6px; border-radius:50%;
+  background:var(--realce); }
 .fala .ritmo{ display:block; font-size:.7rem; color:var(--fraco); margin-top:8px;
   font-family:ui-monospace,monospace; }
 .acoes{ display:none; gap:8px; margin-top:10px; }
@@ -189,8 +231,18 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 <body>
 
 <header class="barra">
+  <div class="selo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5.5" y="5.5" width="13" height="13" rx="3.6"/>
+      <path d="M9.4 2.6v2.9M12 2.6v2.9M14.6 2.6v2.9M9.4 18.5v2.9M12 18.5v2.9M14.6 18.5v2.9
+               M2.6 9.4h2.9M2.6 12h2.9M2.6 14.6h2.9M18.5 9.4h2.9M18.5 12h2.9M18.5 14.6h2.9"/>
+      <path d="M9 9.6h6a1.2 1.2 0 0 1 1.2 1.2v2.1A1.2 1.2 0 0 1 15 14.1h-3.6l-1.9 1.6v-1.6H9
+               a1.2 1.2 0 0 1-1.2-1.2v-2.1A1.2 1.2 0 0 1 9 9.6z" fill="currentColor" stroke="none"/>
+    </svg>
+  </div>
   <div class="marca">
-    <b id="nome-modelo">IA Offline</b>
+    <b id="nome-modelo">IA Off Celular</b>
     <span><i class="pt" id="pt-estado"></i><span id="tx-estado">nenhum modelo carregado</span></span>
   </div>
   <button class="icone" id="bt-novo" aria-label="Nova conversa">✛</button>
@@ -326,7 +378,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 
 <script>
 /* ===========================================================================
-   IA Offline — conversa com um modelo que roda dentro do aparelho.
+   IA Off Celular — conversa com um modelo que roda dentro do aparelho.
 
    A tela principal e a conversa. Todo o resto — achar, baixar, carregar,
    aparencia, diagnostico — mora na folha de ajustes. Fechou a folha, sobra
@@ -593,6 +645,154 @@ function pintarVazio(){
   }
   $('conversa').appendChild(d);
 }
+/* ===================== Markdown =====================
+
+   A IA responde em Markdown: negrito, listas, blocos de codigo. Ate aqui o
+   app mostrava os sinais crus -- "**importante**" aparecia com os
+   asteriscos. Isso faz uma ferramenta boa parecer um terminal.
+
+   Escrito a mao, sem biblioteca, por um motivo de seguranca: este
+   renderizador NUNCA usa innerHTML. Ele cria no e no, e todo texto entra
+   por textContent. Nao ha por onde um modelo -- ou um PDF anexado, ou o
+   nome de um repositorio do Hugging Face -- injetar HTML na tela. Uma
+   biblioteca traria o innerHTML de volta junto com um sanitizador para
+   consertar depois; nao precisar de sanitizador e melhor do que ter um.
+
+   Cobre o que um modelo de chat realmente usa. O resto fica como texto, que
+   e o jeito certo de errar. */
+
+function inline(texto, destino){
+  // `codigo`, **negrito**, *italico*, ~~riscado~~. A ordem importa: o
+  // codigo vem primeiro porque dentro dele nada mais vale.
+  const regra = /(`[^`\n]+`)|(\*\*[^*\n]+\*\*)|(__[^_\n]+__)|(\*[^*\n]+\*)|(~~[^~\n]+~~)/;
+  let resto = texto;
+  while(resto){
+    const m = regra.exec(resto);
+    if(!m){ destino.appendChild(document.createTextNode(resto)); break; }
+    if(m.index) destino.appendChild(document.createTextNode(resto.slice(0, m.index)));
+    const bruto = m[0];
+    let el, miolo;
+    if(bruto[0] === '`'){ el = document.createElement('code'); miolo = bruto.slice(1,-1); }
+    else if(bruto.startsWith('**') || bruto.startsWith('__')){ el = document.createElement('strong'); miolo = bruto.slice(2,-2); }
+    else if(bruto.startsWith('~~')){ el = document.createElement('s'); miolo = bruto.slice(2,-2); }
+    else { el = document.createElement('em'); miolo = bruto.slice(1,-1); }
+    if(el.tagName === 'CODE') el.textContent = miolo; else inline(miolo, el);
+    destino.appendChild(el);
+    resto = resto.slice(m.index + bruto.length);
+  }
+}
+
+function blocoCodigo(linhas, lingua){
+  const env = document.createElement('div');
+  env.className = 'codigo';
+  const topo = document.createElement('div');
+  topo.className = 'codigo-topo';
+  const nome = document.createElement('span');
+  nome.textContent = lingua || 'codigo';
+  const bt = document.createElement('button');
+  bt.type = 'button'; bt.textContent = 'copiar';
+  const pre = document.createElement('pre');
+  pre.textContent = linhas.join('\n');
+  bt.onclick = async ev => {
+    ev.stopPropagation();
+    bt.textContent = (await copiar2(pre.textContent)) ? 'copiado' : 'nao deu';
+    setTimeout(() => bt.textContent = 'copiar', 1500);
+  };
+  topo.appendChild(nome); topo.appendChild(bt);
+  env.appendChild(topo); env.appendChild(pre);
+  return env;
+}
+
+function marcar_md(texto, destino){
+  destino.textContent = '';
+  const linhas = String(texto || '').split('\n');
+  let i = 0;
+  let paragrafo = null;
+  const fecharParagrafo = () => { paragrafo = null; };
+
+  while(i < linhas.length){
+    const l = linhas[i];
+
+    // bloco de codigo cercado
+    const cerca = /^\s*```+\s*(\S*)\s*$/.exec(l);
+    if(cerca){
+      fecharParagrafo();
+      const lingua = cerca[1] || '';
+      const dentro = [];
+      i++;
+      while(i < linhas.length && !/^\s*```+\s*$/.test(linhas[i])){ dentro.push(linhas[i]); i++; }
+      i++; // a cerca de fechamento
+      destino.appendChild(blocoCodigo(dentro, lingua));
+      continue;
+    }
+
+    // linha horizontal
+    if(/^\s*([-*_])\s*(\1\s*){2,}$/.test(l)){
+      fecharParagrafo();
+      destino.appendChild(document.createElement('hr'));
+      i++; continue;
+    }
+
+    // titulo
+    const tit = /^(#{1,6})\s+(.*)$/.exec(l);
+    if(tit){
+      fecharParagrafo();
+      const h = document.createElement('h' + Math.min(4, tit[1].length + 1));
+      inline(tit[2], h); destino.appendChild(h);
+      i++; continue;
+    }
+
+    // citacao
+    if(/^\s*>\s?/.test(l)){
+      fecharParagrafo();
+      const cit = document.createElement('blockquote');
+      const dentro = [];
+      while(i < linhas.length && /^\s*>\s?/.test(linhas[i])){ dentro.push(linhas[i].replace(/^\s*>\s?/,'')); i++; }
+      marcar_md(dentro.join('\n'), cit);
+      destino.appendChild(cit);
+      continue;
+    }
+
+    // listas
+    const item = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(l);
+    if(item){
+      fecharParagrafo();
+      const ordenada = /\d/.test(item[1]);
+      const lista = document.createElement(ordenada ? 'ol' : 'ul');
+      while(i < linhas.length){
+        const it = /^\s*([-*+]|\d{1,3}[.)])\s+(.*)$/.exec(linhas[i]);
+        if(!it || (/\d/.test(it[1]) !== ordenada)) break;
+        const li = document.createElement('li');
+        inline(it[2], li);
+        i++;
+        // continuacao recuada da mesma linha de lista
+        while(i < linhas.length && /^\s{2,}\S/.test(linhas[i]) &&
+              !/^\s*([-*+]|\d{1,3}[.)])\s+/.test(linhas[i])){
+          li.appendChild(document.createTextNode(' '));
+          inline(linhas[i].trim(), li);
+          i++;
+        }
+        lista.appendChild(li);
+      }
+      destino.appendChild(lista);
+      continue;
+    }
+
+    // linha em branco
+    if(!l.trim()){ fecharParagrafo(); i++; continue; }
+
+    // paragrafo
+    if(!paragrafo){
+      paragrafo = document.createElement('p');
+      destino.appendChild(paragrafo);
+    }else{
+      paragrafo.appendChild(document.createElement('br'));
+    }
+    inline(l, paragrafo);
+    i++;
+  }
+}
+
 function bolha(papel, texto){
   const d = document.createElement('div');
   d.className = 'fala ' + (papel === 'user' ? 'eu' : 'ela');
@@ -602,7 +802,13 @@ function bolha(papel, texto){
     d.appendChild(q);
   }
   const c = document.createElement('div');
-  c.className='corpo'; c.textContent = texto || '';
+  c.className = 'corpo' + (papel === 'user' ? '' : ' md');
+  // O texto cru fica guardado: o Copiar tem que devolver o Markdown que a
+  // IA escreveu, e nao a versao ja formatada, que perde a estrutura ao
+  // colar noutro lugar.
+  d.dataset.bruto = texto || '';
+  if(papel === 'user') c.textContent = texto || '';
+  else marcar_md(texto || '', c);
   d.appendChild(c);
 
   // Copiar e excluir ficam escondidos ate o toque: numa conversa, botoes
@@ -613,7 +819,7 @@ function bolha(papel, texto){
   copiar.type='button'; copiar.textContent='Copiar';
   copiar.onclick = async ev => {
     ev.stopPropagation();
-    copiar.textContent = (await copiar2(c.textContent)) ? 'copiado' : 'não deu';
+    copiar.textContent = (await copiar2(d.dataset.bruto || c.textContent)) ? 'copiado' : 'não deu';
     setTimeout(()=>copiar.textContent='Copiar', 1500);
   };
   const excluir = document.createElement('button');
@@ -758,7 +964,7 @@ async function enviar(){
   GERANDO = true; CANCELADO = false;
   $('bt-enviar').textContent='■'; $('bt-enviar').classList.add('parar');
   const t0 = Date.now();
-  let saiu = '', primeiroToken = 0;
+  let saiu = '', primeiroToken = 0, ultimoMd = 0;
   const aoToken = ev => {
     if(CANCELADO) return;
     const tk = (ev && (ev.token || (ev.tokenResult && ev.tokenResult.token))) || '';
@@ -775,12 +981,19 @@ async function enviar(){
       const i = saiu.indexOf(marca);
       if(i >= 0){
         saiu = saiu.slice(0, i).trimEnd();
-        corpo.textContent = saiu;
+        marcar_md(saiu, corpo);
         encerrarCedo();
         return;
       }
     }
-    corpo.textContent = saiu; aoFim();
+    // Reescrever o Markdown a cada token seria refazer a arvore centenas de
+    // vezes e engasgar a rolagem. Texto puro enquanto corre, formatado a
+    // cada 250 ms -- e sempre no fim.
+    resposta.dataset.bruto = saiu;
+    const agora = Date.now();
+    if(agora - ultimoMd > 250){ ultimoMd = agora; marcar_md(saiu, corpo); }
+    else corpo.textContent = saiu;
+    aoFim();
   };
   const encerrarCedo = () => {
     CANCELADO = true;
@@ -795,7 +1008,8 @@ async function enviar(){
 
   const encerrar = (txt, marca) => {
     corpo.classList.remove('cursor');
-    corpo.textContent = txt || '(sem resposta)';
+    resposta.dataset.bruto = txt || '';
+    marcar_md(txt || '(sem resposta)', corpo);
     ritmo.textContent = marca;
     MENSAGENS.push({ role:'assistant', content: txt, ritmo: marca });
     reindexar(); guardarConversa();
@@ -849,7 +1063,11 @@ function parar(){
     c.classList.remove('cursor');
     const r = ultima.querySelector('.ritmo');
     if(r) r.textContent = 'interrompido';
-    if(c.textContent) MENSAGENS.push({ role:'assistant', content:c.textContent, ritmo:'interrompido' });
+    const cru = ultima.dataset.bruto || c.textContent;
+    if(cru){
+      marcar_md(cru, c);
+      MENSAGENS.push({ role:'assistant', content:cru, ritmo:'interrompido' });
+    }
   }
   reindexar(); guardarConversa();
   GERANDO = false;
@@ -1313,7 +1531,7 @@ const DESTINOS = [
    'e retoma se a conexão cair. Ao terminar, use "Escolher um arquivo do aparelho" para carregar.'],
   ['EXTERNAL_STORAGE', 'Download/', 'Downloads (pelo app)',
    'Grava direto na pasta Downloads, mas só com "acesso a todos os arquivos" ' +
-   'concedido em Ajustes → Apps → IA Offline → Acesso especial.']
+   'concedido em Ajustes → Apps → IA Off Celular → Acesso especial.']
 ];
 function pintarDestinos(){
   const atual = ler('destino','DATA');
@@ -1585,7 +1803,7 @@ async function procurarLocais(silencioso){
       '<p class="nota ruim">Não enxergo a pasta Download do aparelho. Se o seu modelo ' +
       'está lá, é só liberar o acesso uma vez:</p>' +
       '<button class="suave espaco" id="bt-permissao">Abrir a tela da permissão</button>' +
-      '<p class="nota">Se o botão não abrir nada: Ajustes → Apps → IA Offline → ' +
+      '<p class="nota">Se o botão não abrir nada: Ajustes → Apps → IA Off Celular → ' +
       'Acesso especial → Acesso a todos os arquivos → permitir. Depois toque em procurar de novo.</p>';
     $('bt-permissao').onclick = () => {
       // O WebView pode nao tratar intent://. Se nao tratar, nada acontece e
@@ -1823,7 +2041,7 @@ $('bt-descarregar').onclick = async () => {
   CTXID = null; NOME_CARREGADO = '';
   VISAO = false; pintarVisao();
   try{ localStorage.removeItem('ultimo-modelo'); }catch(e){}
-  $('nome-modelo').textContent = 'IA Offline';
+  $('nome-modelo').textContent = 'IA Off Celular';
   estadoTopo('', 'nenhum modelo carregado');
   $('bt-descarregar').disabled = true;
   $('bt-carregar').disabled = !CAMINHO;

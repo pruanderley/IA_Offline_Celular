@@ -1,6 +1,6 @@
 {
   "appId": "br.com.iaoffline.app",
-  "appName": "IA Offline",
+  "appName": "IA Off Celular",
   "webDir": "www",
   "server": { "androidScheme": "http" },
   "plugins": {

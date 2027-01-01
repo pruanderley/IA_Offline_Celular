@@ -49,6 +49,21 @@ jobs:
           npx cap add android
           npx cap sync android
 
+      # Sem este passo o APK sai com o robozinho verde padrao do Android. O
+      # cap add android refaz a pasta android/ a cada compilacao, entao os
+      # icones tem que ser gerados DEPOIS dele, toda vez.
+      #
+      # O desenho vive em .github/desenhar-icones.py e os PNG em assets/.
+      # O @capacitor/assets le assets/ e escreve todas as densidades, mais o
+      # icone adaptativo (fundo e primeiro plano separados) e a abertura.
+      - name: Gerar os icones
+        run: |
+          set -e
+          test -f assets/icon.png || { echo "ERRO: falta assets/icon.png"; exit 1; }
+          npx --yes @capacitor/assets generate --android
+          echo "--- icones gerados ---"
+          find android/app/src/main/res -name 'ic_launcher*' | head -20
+
       - name: Conferir permissoes no manifesto
         run: |
           set -e
@@ -182,9 +197,9 @@ jobs:
         id: apk
         run: |
           set -e
-          cp android/app/build/outputs/apk/release/app-release.apk "IA-Offline-v${{ github.run_number }}.apk"
-          echo "nome=IA-Offline-v${{ github.run_number }}.apk" >> $GITHUB_OUTPUT
-          ls -lh "IA-Offline-v${{ github.run_number }}.apk"
+          cp android/app/build/outputs/apk/release/app-release.apk "IA-Off-Celular-v${{ github.run_number }}.apk"
+          echo "nome=IA-Off-Celular-v${{ github.run_number }}.apk" >> $GITHUB_OUTPUT
+          ls -lh "IA-Off-Celular-v${{ github.run_number }}.apk"
 
       # A impressao digital tem que ser a MESMA em toda versao. Se mudar,
       # ninguem consegue atualizar - entao ela vai para o log, para poder
@@ -192,7 +207,7 @@ jobs:
       - name: Mostrar a impressao digital da assinatura
         run: |
           set -e
-          APK="IA-Offline-v${{ github.run_number }}.apk"
+          APK="IA-Off-Celular-v${{ github.run_number }}.apk"
           AS=$(ls "$ANDROID_SDK_ROOT"/build-tools/*/apksigner | tail -1)
           "$AS" verify --print-certs "$APK" | grep -i 'SHA-256' || true
 
@@ -207,6 +222,6 @@ jobs:
         run: |
           gh release create "v${{ github.run_number }}" \
             "${{ steps.apk.outputs.nome }}" \
-            --title "IA Offline v${{ github.run_number }}" \
+            --title "IA Off Celular v${{ github.run_number }}" \
             --notes "Busca no Hugging Face, link ou caminho manual, e varredura dos modelos ja no aparelho." \
             || gh release upload "v${{ github.run_number }}" "${{ steps.apk.outputs.nome }}" --clobber
