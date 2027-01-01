@@ -10,6 +10,12 @@
 !www/
 !www/*.html
 
+# O PDF.js vive aqui para o app ler PDF sem internet. Nomeado um a um, e
+# nao como vendor/*, pelo mesmo motivo da lista branca existir.
+!www/vendor/
+!www/vendor/pdf.min.mjs
+!www/vendor/pdf.worker.min.mjs
+
 !.github/
 !.github/*.py
 !.github/workflows/

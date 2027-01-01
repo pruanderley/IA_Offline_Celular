@@ -63,13 +63,23 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
 .acoes button{ padding:7px 12px; border-radius:999px; border:1px solid var(--borda);
   background:transparent; color:var(--fraco); font:inherit; font-size:.75rem; cursor:pointer; }
 .acoes button:active{ color:var(--realce); border-color:var(--realce); }
-.anexo{ display:flex; align-items:center; gap:8px; margin:0 14px 8px; padding:8px 12px;
+#anexo-fora{ display:flex; flex-direction:column; gap:6px; }
+.anexo{ display:flex; align-items:center; gap:10px; margin:0 14px; padding:7px 10px;
   border-radius:12px; border:1px solid var(--realce); font-size:.8rem;
   background:color-mix(in srgb, var(--realce) 8%, transparent); }
-.anexo span{ flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
-  font-family:ui-monospace,monospace; font-size:.75rem; }
-.anexo button{ flex:none; width:26px; height:26px; border-radius:50%; border:none;
-  background:transparent; color:var(--fraco); font:inherit; cursor:pointer; }
+.anexo-aviso{ border-color:var(--aviso); background:transparent; }
+.anexo .mini{ flex:none; width:34px; height:34px; border-radius:8px; object-fit:cover;
+  border:1px solid var(--borda); }
+.anexo-ic{ flex:none; width:34px; height:34px; border-radius:8px; display:grid; place-items:center;
+  font-size:15px; background:color-mix(in srgb, var(--realce) 14%, transparent); }
+.anexo-tx{ flex:1; min-width:0; display:flex; flex-direction:column; gap:1px; }
+.anexo-tx b{ font-weight:600; font-size:.78rem; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; }
+.anexo-tx i{ font-style:normal; font-size:.7rem; color:var(--fraco); overflow:hidden;
+  text-overflow:ellipsis; white-space:nowrap; }
+.anexo-aviso .anexo-tx i{ color:var(--aviso); white-space:normal; }
+.anexo button{ flex:none; width:28px; height:28px; border-radius:50%; border:none;
+  background:transparent; color:var(--fraco); font:inherit; font-size:14px; cursor:pointer; }
 .envio .clipe{ flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--borda);
   background:transparent; color:var(--letra); font-size:17px; cursor:pointer; }
 textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14px; border-radius:12px;
@@ -195,8 +205,10 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
   <textarea id="entrada" rows="1" placeholder="Escreva aqui…" enterkeyhint="send"></textarea>
   <button id="bt-enviar" aria-label="Enviar">↑</button>
 </div>
-<input type="file" id="arquivo" accept=".txt,.md,.json,.csv,.log,.html,.xml,.srt,text/*" hidden>
+<input type="file" id="arquivo" multiple hidden
+  accept=".txt,.md,.markdown,.json,.jsonl,.csv,.tsv,.log,.html,.htm,.xml,.srt,.vtt,.ini,.cfg,.conf,.yml,.yaml,.sql,.js,.ts,.py,.c,.h,.cpp,.java,.kt,.sh,.bat,.gradle,.pdf,.png,.jpg,.jpeg,.webp,.gif,.bmp,text/*,application/pdf,image/*">
 <input type="file" id="modelo-arquivo" accept=".gguf,application/octet-stream" hidden>
+<input type="file" id="projetor-arquivo" accept=".gguf,application/octet-stream" hidden>
 
 <div class="veu" id="veu"></div>
 <section class="folha" id="menu" role="dialog" aria-label="Ajustes">
@@ -278,6 +290,20 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <p class="nota">A resposta termina sozinha quando o modelo conclui; este é só o teto.</p>
     </section>
 
+    <section class="carta" id="cartao-visao">
+      <p class="titulo">VISÃO</p>
+      <div id="estado-visao" class="nota">Desligada — o app só lê texto.</div>
+      <p class="nota">Para a IA enxergar imagem não basta o modelo: ele precisa ser
+        um modelo de visão e vir acompanhado do <b>projetor</b>, um segundo arquivo
+        cujo nome começa com <code>mmproj</code>. Os dois ficam no mesmo repositório
+        do Hugging Face.</p>
+      <div class="dupla espaco">
+        <button class="acao" id="bt-visao">Escolher o projetor</button>
+        <button class="suave" id="bt-sem-visao" disabled>Desligar</button>
+      </div>
+      <p class="nota" id="av-visao"></p>
+    </section>
+
     <section class="carta">
       <p class="titulo">APARÊNCIA</p>
       <label>Cores</label><div class="cores" id="temas"></div>
@@ -353,7 +379,14 @@ async function ocupado(btId, rotulo, tarefa){
 
 let LLAMA=null, HTTP=null, FS=null, TEM_HTTP=false, TEM_FS=false;
 let ESCOLHIDO=null, CAMINHO=null, CTXID=null, GERANDO=false;
-let CANCELADO=false, ANEXO=null;
+let CANCELADO=false;
+/* Varios anexos de uma vez. Cada um e { nome, tipo, bytes } mais:
+     texto  -> conteudo (string ja extraida)
+     imagem -> caminho (arquivo no disco, que e o que o media_paths exige)
+   Imagem nao vira texto: ela vai pelo caminho, e so funciona com um modelo
+   de visao carregado junto com o seu projetor (mmproj). */
+const ANEXOS = [];
+let MMPROJ = null, VISAO = false;
 const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em português do Brasil, ' +
   'de forma clara e direta. Não repita a pergunta.';
 /* Sem isto o modelo ia ate o teto de tokens em TODA resposta: oito palavras
@@ -644,14 +677,29 @@ $('entrada').addEventListener('keydown', e => {
 async function enviar(){
   if(GERANDO){ parar(); return; }
   let texto = $('entrada').value.trim();
-  if(!texto && !ANEXO) return;
+  const uteis = ANEXOS.filter(a => a.tipo !== 'aviso');
+  if(!texto && !uteis.length) return;
   if(CTXID === null){ abrirMenu(true); return; }
 
   let mostrar = texto;
-  if(ANEXO){
-    mostrar = (texto ? texto + '\n\n' : '') + '📎 ' + ANEXO.nome;
-    texto = 'Arquivo anexado "' + ANEXO.nome + '":\n\n' + ANEXO.conteudo +
-            '\n\n' + (texto || 'Resuma este arquivo.');
+  let imagens = [];
+  if(uteis.length){
+    const textos = uteis.filter(a => a.tipo === 'texto');
+    imagens      = uteis.filter(a => a.tipo === 'imagem').map(a => a.caminho);
+    mostrar = (texto ? texto + '\n\n' : '') +
+              uteis.map(a => (a.tipo === 'imagem' ? '🖼 ' : '📎 ') + a.nome).join('\n');
+    if(textos.length){
+      // Cada arquivo fica delimitado e nomeado: sem isso a IA mistura dois
+      // documentos num so e responde sobre uma colagem que nao existe.
+      const blocos = textos.map(a =>
+        '=== início de "' + a.nome + '" ===\n' + a.conteudo +
+        '\n=== fim de "' + a.nome + '" ===').join('\n\n');
+      const quantos = textos.length === 1 ? 'Arquivo anexado' : textos.length + ' arquivos anexados';
+      texto = quantos + ':\n\n' + blocos + '\n\n' +
+              (texto || (textos.length === 1 ? 'Resuma este arquivo.' : 'Resuma estes arquivos.'));
+    }else if(!texto){
+      texto = imagens.length === 1 ? 'Descreva esta imagem.' : 'Descreva estas imagens.';
+    }
     tirarAnexo();
   }
 
@@ -722,8 +770,10 @@ async function enviar(){
       contextId: CTXID,
       system: ($('sistema').value || SISTEMA_PADRAO),
       messages: MENSAGENS.filter(m => m.content).slice(-8).map(m => ({ role:m.role, content:m.content })),
-      params: { n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
-                stop: PARADAS, emit_partial_completion: true }
+      params: Object.assign({
+        n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
+        stop: PARADAS, emit_partial_completion: true
+      }, imagens.length ? { media_paths: imagens } : {})
     });
     if(CANCELADO){ if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } return; }
     const txt = ((r && (r.text || r.content)) || saiu || '').trim();
@@ -768,44 +818,269 @@ function parar(){
   log('geração interrompida');
 }
 
-/* ---------- anexo ---------- */
-function porAnexo(nome, conteudo){
-  ANEXO = { nome, conteudo };
-  $('anexo-fora').innerHTML = '<div class="anexo"><span></span><button type="button">✕</button></div>';
-  $('anexo-fora').querySelector('span').textContent = nome + ' · ' +
-    (conteudo.length > 1000 ? Math.round(conteudo.length/1000) + ' mil caracteres'
-                            : conteudo.length + ' caracteres');
-  $('anexo-fora').querySelector('button').onclick = tirarAnexo;
+/* ===================== anexos ===================== */
+
+/* Quanto texto cabe. O contexto e finito e o prompt inteiro e reprocessado
+   quando o prefixo muda, entao um arquivo gigante custa caro em toda
+   mensagem seguinte. O teto e do conjunto, nao de cada arquivo: tres
+   arquivos dividem o mesmo orcamento. */
+const TETO_TEXTO = 24000;
+
+const EXT_TEXTO = /\.(txt|md|markdown|json|jsonl|csv|tsv|log|html?|xml|srt|vtt|ini|cfg|conf|ya?ml|sql|js|mjs|ts|jsx|tsx|py|rb|go|rs|c|h|cpp|hpp|cs|java|kt|swift|php|sh|bat|ps1|gradle|properties|gitignore|env|toml|tex|rtf)$/i;
+const ehImagem = f => /^image\//.test(f.type || '') || /\.(png|jpe?g|webp|gif|bmp)$/i.test(f.name||'');
+const ehPdf    = f => /pdf/i.test(f.type || '') || /\.pdf$/i.test(f.name||'');
+
+/* Texto ou binario? Um .bin anexado como texto vira lixo no prompt e a IA
+   responde sobre o lixo. Caractere nulo ou muito byte de controle nos
+   primeiros milhares ja denuncia. */
+function pareceTexto(txt){
+  if(txt.indexOf('\u0000') >= 0) return false;
+  const amostra = txt.slice(0, 4000);
+  let esquisito = 0;
+  for(let i = 0; i < amostra.length; i++){
+    const c = amostra.charCodeAt(i);
+    if(c === 9 || c === 10 || c === 13) continue;
+    if(c < 32 || c === 0xFFFD) esquisito++;
+  }
+  return !amostra.length || esquisito / amostra.length < 0.05;
 }
-function tirarAnexo(){ ANEXO = null; $('anexo-fora').innerHTML = ''; }
+
+/* ---------- PDF ---------- */
+let PDFJS = null;
+async function pdfjs(){
+  if(PDFJS) return PDFJS;
+  // Carregado so quando o primeiro PDF chega: sao 1,7 MB que nao fazem
+  // falta a quem nunca anexa PDF.
+  PDFJS = await import('./vendor/pdf.min.mjs');
+  PDFJS.GlobalWorkerOptions.workerSrc = './vendor/pdf.worker.min.mjs';
+  return PDFJS;
+}
+async function extrairPdf(f, aoAndar){
+  const lib = await pdfjs();
+  const doc = await lib.getDocument({
+    data: new Uint8Array(await f.arrayBuffer()),
+    // Sem rede e sem fonte externa: o app e offline.
+    useWorkerFetch:false, isEvalSupported:false, disableFontFace:true, useSystemFonts:false
+  }).promise;
+  const partes = [];
+  let total = 0;
+  for(let i = 1; i <= doc.numPages; i++){
+    if(aoAndar) aoAndar(i, doc.numPages);
+    const pag = await doc.getPage(i);
+    const tc = await pag.getTextContent();
+    // Sem o hasEOL o texto sai numa linha so e a IA perde a estrutura.
+    let linha = '';
+    for(const it of tc.items) linha += (it.str || '') + (it.hasEOL ? '\n' : ' ');
+    linha = linha.replace(/[ \t]+/g,' ').replace(/\n{3,}/g,'\n\n').trim();
+    if(linha){ partes.push('[página ' + i + ']\n' + linha); total += linha.length; }
+    if(total > TETO_TEXTO) break;
+  }
+  try{ await doc.destroy(); }catch(e){}
+  if(!partes.length) throw new Error('este PDF não tem texto — parece ser só imagem (digitalizado)');
+  return { texto: partes.join('\n\n'), paginas: doc.numPages };
+}
+
+/* ---------- imagem ---------- */
+/* O media_paths quer um caminho no disco, e o input da um File na memoria.
+   Entao a imagem e gravada no cache do app e o caminho e o que viaja. */
+async function salvarImagem(f){
+  if(!FS) throw new Error('sem acesso ao armazenamento para guardar a imagem');
+  const bytes = new Uint8Array(await f.arrayBuffer());
+  const nome = 'anexo-' + Date.now() + '-' + nomePlano(f.name).replace(/[^\w.\-]/g,'_');
+  await FS.writeFile({ path: nome, data: bytesParaBase64(bytes), directory: 'CACHE' });
+  const u = await FS.getUri({ path: nome, directory: 'CACHE' });
+  // O nativo espera caminho de sistema de arquivos, nao URI.
+  return String((u && u.uri) || '').replace(/^file:\/\//, '');
+}
+
+/* ---------- miniatura ---------- */
+function miniatura(f){
+  return new Promise(ok => {
+    try{
+      const fr = new FileReader();
+      fr.onload = () => ok(fr.result);
+      fr.onerror = () => ok(null);
+      fr.readAsDataURL(f);
+    }catch(e){ ok(null); }
+  });
+}
+
+/* ---------- a fila ---------- */
+function resumoAnexo(a){
+  if(a.tipo === 'imagem') return 'imagem · ' + (a.bytes > 1048576 ? mb(a.bytes) : Math.round(a.bytes/1024) + ' KB');
+  const n = (a.conteudo || '').length;
+  return (a.paginas ? a.paginas + (a.paginas === 1 ? ' página · ' : ' páginas · ') : '') +
+         (n > 1000 ? Math.round(n/1000) + ' mil caracteres' : n + ' caracteres') +
+         (a.cortado ? ' (início)' : '');
+}
+function pintarAnexos(){
+  const fora = $('anexo-fora');
+  fora.innerHTML = '';
+  if(!ANEXOS.length) return;
+  for(let i = 0; i < ANEXOS.length; i++){
+    const a = ANEXOS[i];
+    const d = document.createElement('div');
+    d.className = 'anexo' + (a.aviso ? ' anexo-aviso' : '');
+    if(a.mini){
+      const im = document.createElement('img');
+      im.className = 'mini'; im.src = a.mini; im.alt = '';
+      d.appendChild(im);
+    }else{
+      const ic = document.createElement('span');
+      ic.className = 'anexo-ic';
+      ic.textContent = a.tipo === 'imagem' ? '\u{1F5BC}' : (a.paginas ? '\u{1F4C4}' : '\u{1F4DD}');
+      d.appendChild(ic);
+    }
+    const tx = document.createElement('span');
+    tx.className = 'anexo-tx';
+    const n1 = document.createElement('b'); n1.textContent = a.nome;
+    const n2 = document.createElement('i'); n2.textContent = a.aviso || resumoAnexo(a);
+    tx.appendChild(n1); tx.appendChild(n2);
+    d.appendChild(tx);
+    const x = document.createElement('button');
+    x.type = 'button'; x.textContent = '✕';
+    x.setAttribute('aria-label', 'Tirar ' + a.nome);
+    x.onclick = () => { ANEXOS.splice(i,1); pintarAnexos(); };
+    d.appendChild(x);
+    fora.appendChild(d);
+  }
+}
+function tirarAnexo(){ ANEXOS.length = 0; pintarAnexos(); }
+function avisoAnexo(nome, msg){
+  ANEXOS.push({ nome, tipo:'aviso', aviso: msg, bytes:0 });
+  pintarAnexos();
+}
+
+async function receberArquivos(lista){
+  for(const f of lista){
+    if(ANEXOS.length >= 8){ avisoAnexo('limite', 'Oito anexos por vez já é bastante.'); break; }
+    const jaTem = ANEXOS.reduce((t,a) => t + ((a.conteudo||'').length), 0);
+    const sobra = Math.max(0, TETO_TEXTO - jaTem);
+    try{
+      if(ehImagem(f)){
+        if(!VISAO){
+          avisoAnexo(f.name, 'Imagem precisa de um modelo de visão. Abra Ajustes › Visão.');
+          continue;
+        }
+        const caminho = await salvarImagem(f);
+        ANEXOS.push({ nome:f.name, tipo:'imagem', caminho, bytes:f.size, mini: await miniatura(f) });
+        log('imagem anexada: ' + f.name + ' · ' + mb(f.size));
+      }else if(ehPdf(f)){
+        if(!sobra){ avisoAnexo(f.name, 'Os anexos anteriores já encheram o orçamento de texto.'); continue; }
+        avisoAnexo(f.name, 'lendo o PDF…');
+        const marca = ANEXOS.length - 1;
+        const r = await extrairPdf(f, (i,n) => {
+          ANEXOS[marca].aviso = 'lendo o PDF… página ' + i + ' de ' + n;
+          pintarAnexos();
+        });
+        ANEXOS.splice(marca, 1);
+        const cortado = r.texto.length > sobra;
+        ANEXOS.push({ nome:f.name, tipo:'texto', conteudo: cortado ? r.texto.slice(0,sobra) : r.texto,
+                      bytes:f.size, paginas:r.paginas, cortado });
+        log('PDF anexado: ' + f.name + ' · ' + r.paginas + ' páginas · ' +
+            r.texto.length + ' caracteres' + (cortado ? ' (cortado)' : ''));
+      }else{
+        if(!sobra){ avisoAnexo(f.name, 'Os anexos anteriores já encheram o orçamento de texto.'); continue; }
+        const txt = await f.text();
+        if(!pareceTexto(txt)){
+          avisoAnexo(f.name, 'Não é texto nem PDF nem imagem — anexar isto só confundiria a IA.');
+          continue;
+        }
+        const cortado = txt.length > sobra;
+        ANEXOS.push({ nome:f.name, tipo:'texto', conteudo: cortado ? txt.slice(0,sobra) : txt,
+                      bytes:f.size, cortado });
+        log('anexado: ' + f.name + ' · ' + txt.length + ' caracteres' + (cortado ? ' (cortado)' : ''));
+      }
+    }catch(err){
+      // O aviso de progresso do PDF nao pode ficar para tras se deu errado.
+      for(let i = ANEXOS.length - 1; i >= 0; i--) if(ANEXOS[i].tipo === 'aviso' && ANEXOS[i].nome === f.name) ANEXOS.splice(i,1);
+      avisoAnexo(f.name, 'Não consegui ler: ' + err.message);
+      log('falha no anexo ' + f.name + ': ' + err.message);
+    }
+    pintarAnexos();
+  }
+  pintarAnexos();
+}
+
 $('bt-anexar').onclick = () => $('arquivo').click();
 $('arquivo').addEventListener('change', async e => {
+  const fs = Array.from(e.target.files || []);
+  e.target.value = '';
+  if(fs.length) await receberArquivos(fs);
+});
+
+/* Colar uma imagem ou um texto longo direto da area de transferencia. */
+$('entrada').addEventListener('paste', async e => {
+  const itens = (e.clipboardData && e.clipboardData.items) || [];
+  const arquivos = [];
+  for(const it of itens) if(it.kind === 'file'){ const f = it.getAsFile(); if(f) arquivos.push(f); }
+  if(arquivos.length){ e.preventDefault(); await receberArquivos(arquivos); }
+});
+
+/* ===================== visão ===================== */
+/* O projetor (mmproj) e um segundo arquivo que traduz a imagem para o que o
+   modelo entende. Sem ele o modelo de visao se comporta como um modelo de
+   texto comum: aceita a imagem e inventa a resposta. Por isso a imagem so e
+   aceita depois que o initMultimodal confirmar. */
+function pintarVisao(){
+  $('estado-visao').textContent = VISAO
+    ? 'Ligada · ' + (MMPROJ || '').split('/').pop()
+    : 'Desligada — o app só lê texto.';
+  $('estado-visao').className = 'nota ' + (VISAO ? 'bom' : '');
+  $('bt-sem-visao').disabled = !VISAO;
+  $('bt-visao').textContent = VISAO ? 'Trocar o projetor' : 'Escolher o projetor';
+}
+async function ligarVisao(caminho){
+  if(CTXID === null){ recado('av-visao','Carregue um modelo antes de ligar a visão.',true); return false; }
+  try{
+    await LLAMA.initMultimodal({ contextId: CTXID, params: { path: caminho, use_gpu: false } });
+    const sup = await LLAMA.getMultimodalSupport({ contextId: CTXID });
+    if(!sup || !sup.vision){
+      // O projetor carregou mas nao e de visao: dizer isso evita a pessoa
+      // anexar imagem e culpar o app pela resposta inventada.
+      try{ await LLAMA.releaseMultimodal({ contextId: CTXID }); }catch(e){}
+      VISAO = false; pintarVisao();
+      recado('av-visao','Este projetor não é de visão. Confira se o arquivo combina com o modelo carregado.',true);
+      return false;
+    }
+    MMPROJ = caminho; VISAO = true;
+    guardar('mmproj', caminho);
+    pintarVisao(); recado('av-visao','');
+    log('visão ligada: ' + caminho.split('/').pop());
+    return true;
+  }catch(e){
+    VISAO = false; pintarVisao();
+    recado('av-visao','Não consegui ligar a visão: ' + e.message, true);
+    log('falha ao ligar a visão: ' + e.message);
+    return false;
+  }
+}
+async function desligarVisao(){
+  try{ await LLAMA.releaseMultimodal({ contextId: CTXID }); }catch(e){}
+  VISAO = false; MMPROJ = null;
+  try{ localStorage.removeItem('mmproj'); }catch(e){}
+  // Imagem ja na fila nao serve mais para nada.
+  for(let i = ANEXOS.length - 1; i >= 0; i--) if(ANEXOS[i].tipo === 'imagem') ANEXOS.splice(i,1);
+  pintarAnexos(); pintarVisao(); recado('av-visao','');
+  log('visão desligada');
+}
+$('bt-visao').onclick = () => $('projetor-arquivo').click();
+$('bt-sem-visao').onclick = desligarVisao;
+$('projetor-arquivo').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0];
   e.target.value = '';
   if(!f) return;
-  if(/^image\//.test(f.type)){
-    // Modelo de texto nao enxerga imagem. Dizer isso e melhor do que anexar
-    // e devolver uma resposta inventada.
-    porAnexoAviso('Este modelo só lê texto. Para imagens seria preciso um modelo ' +
-      'de visão, que vem em dois arquivos. Posso preparar isso depois.');
-    return;
-  }
-  try{
-    const txt = await f.text();
-    // O contexto e finito: 12 mil caracteres ja ocupam boa parte dele.
-    const corte = txt.length > 12000;
-    porAnexo(f.name + (corte ? ' (início)' : ''), corte ? txt.slice(0,12000) : txt);
-    log('anexado: ' + f.name + ' · ' + txt.length + ' caracteres' + (corte ? ' (cortado)' : ''));
-  }catch(err){ porAnexoAviso('Não consegui ler este arquivo: ' + err.message); }
+  // O mesmo caminho do import de modelo: copia para a pasta do app e usa o
+  // caminho resultante, porque o nativo precisa de caminho, nao de File.
+  await ocupado('bt-visao','copiando…', async () => {
+    try{
+      const destino = await importarParaApp(f, (feito,total) => {
+        recado('av-visao','copiando o projetor… ' + Math.round(feito/total*100) + '%');
+      });
+      await ligarVisao(destino);
+    }catch(err){ recado('av-visao','Não consegui copiar o projetor: ' + err.message, true); }
+  });
 });
-function porAnexoAviso(msg){
-  $('anexo-fora').innerHTML = '<div class="anexo"><span></span><button type="button">✕</button></div>';
-  const cx = $('anexo-fora').querySelector('.anexo');
-  cx.style.borderColor = 'var(--aviso)'; cx.style.background = 'transparent';
-  const s = cx.querySelector('span');
-  s.textContent = msg; s.style.whiteSpace = 'normal'; s.style.fontFamily = 'var(--texto)';
-  cx.querySelector('button').onclick = tirarAnexo;
-}
 
 /* ---------- nova conversa ---------- */
 function novaConversa(){
@@ -1317,20 +1592,14 @@ function lerBase64(blob){
     r.readAsDataURL(blob);
   });
 }
-async function importarModelo(f){
+/* Copia um arquivo do aparelho para a pasta do app, em pedacos, e devolve o
+   caminho resultante. O nativo precisa de caminho de sistema de arquivos; o
+   input de arquivo so da um File na memoria. Serve para o modelo e para o
+   projetor da visao. */
+async function importarParaApp(f, aoAndar){
   const destino = nomePlano(f.name);
-  const t0 = Date.now();
-  $('trilho-import').hidden = false;
-  $('prog-import').style.width = '0%';
-  const pintar = (feito) => {
-    const pc = Math.round(feito / f.size * 100);
-    $('prog-import').style.width = pc + '%';
-    const s = Math.round((Date.now()-t0)/1000);
-    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(f.size) + '  ·  ' +
-      (s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')));
-  };
-  pintar(0);
   let escrito = 0, primeiro = true;
+  if(aoAndar) aoAndar(0, f.size);
   while(escrito < f.size){
     const fatia = f.slice(escrito, Math.min(escrito + PEDACO, f.size));
     const b64 = await lerBase64(fatia);
@@ -1341,10 +1610,23 @@ async function importarModelo(f){
       await FS.appendFile({ path:destino, directory:'DATA', data:b64 });
     }
     escrito += fatia.size;
-    pintar(escrito);
+    if(aoAndar) aoAndar(escrito, f.size);
   }
   const u = await FS.getUri({ path:destino, directory:'DATA' });
-  const caminho = String((u && u.uri) || '').replace(/^file:\/\//,'');
+  return String((u && u.uri) || '').replace(/^file:\/\//,'');
+}
+
+async function importarModelo(f){
+  const t0 = Date.now();
+  $('trilho-import').hidden = false;
+  $('prog-import').style.width = '0%';
+  const caminho = await importarParaApp(f, (feito, total) => {
+    const pc = Math.round(feito / total * 100);
+    $('prog-import').style.width = pc + '%';
+    const s = Math.round((Date.now()-t0)/1000);
+    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(total) + '  ·  ' +
+      (s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')));
+  });
   const seg = Math.round((Date.now()-t0)/1000);
   log('importado em ' + seg + 's: ' + caminho);
   recado('tx-import', 'Importado em ' + seg + 's. Carregando…');
@@ -1406,6 +1688,13 @@ async function carregarModelo(){
           log('modelo aquecido em ' + ((Date.now()-tw)/1000).toFixed(1) + 's');
         }catch(e){ log('aquecimento pulado: ' + e.message); }
       })();
+      // O contexto foi refeito, entao a visao caiu junto. Se havia um
+      // projetor escolhido, religa sozinho: ter que reescolher a cada troca
+      // de modelo seria atrito a toa.
+      VISAO = false;
+      const proj = MMPROJ || ler('mmproj','');
+      if(proj){ MMPROJ = proj; ligarVisao(proj); }
+      pintarVisao();
       NOME_CARREGADO = CAMINHO.split('/').pop().replace(/\.gguf$/i,'');
       const seg = ((Date.now()-t0)/1000).toFixed(1);
       const d = (ctx && ctx.model) || {};
@@ -1434,6 +1723,7 @@ $('bt-carregar').onclick = carregarModelo;
 $('bt-descarregar').onclick = async () => {
   try{ await LLAMA.releaseContext({ contextId: ID_CONTEXTO }); }catch(e){}
   CTXID = null; NOME_CARREGADO = '';
+  VISAO = false; pintarVisao();
   try{ localStorage.removeItem('ultimo-modelo'); }catch(e){}
   $('nome-modelo').textContent = 'IA Offline';
   estadoTopo('', 'nenhum modelo carregado');
@@ -1449,7 +1739,8 @@ function iniciar(){
   alvo.dataset.tema = ler('tema','noite');
   alvo.dataset.corpo = ler('corpo','media');
   alvo.dataset.familia = ler('familia','sistema');
-  pintarOpcoes(); pintarSugestoes(); pintarDestinos(); rotularBusca();
+  MMPROJ = ler('mmproj','') || null;
+  pintarOpcoes(); pintarSugestoes(); pintarDestinos(); pintarVisao(); rotularBusca();
   $('sistema').value = ler('sistema', SISTEMA_PADRAO);
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);
   $('criatividade').value = ler('criatividade','0.7');
