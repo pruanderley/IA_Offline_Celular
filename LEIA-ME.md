@@ -138,9 +138,24 @@ Todo APK precisa sair com **a mesma chave**. O Android só instala uma
 versão por cima da outra se a assinatura bater; com chave diferente, quem
 já tem o app precisa desinstalar — e desinstalar apaga o modelo baixado.
 
-O runner do GitHub é descartável: sem uma chave própria, o Gradle cria uma
-nova e aleatória a cada execução. Por isso a chave é gerada uma vez, por
-você, e guardada nos *secrets* do repositório.
+O runner do GitHub é descartável: sem uma chave fixa, o Gradle inventa uma
+nova e aleatória a cada compilação. Por isso há duas.
+
+**A de teste** (`chave-de-teste.jks`) está versionada aqui e entra sozinha
+quando os *secrets* não existem. Não é segredo nenhum: senha `android`,
+alias `androiddebugkey`, os valores de sempre, e o arquivo está num
+repositório público. Ela resolve o dia a dia — toda versão tem a mesma
+assinatura, então uma instala por cima da outra e não é preciso
+desinstalar a cada teste.
+
+Para **distribuir** ela não serve: qualquer um pode assinar com ela um APK
+que o Android considera este mesmo app. Aí entra **a sua**, que nasce no
+seu computador e vive nos *secrets*. O workflow avisa no log, e nas notas
+da release, com qual das duas o APK saiu.
+
+Trocar de uma para a outra **quebra a atualização** de quem instalou com a
+anterior. Então: use a de teste enquanto o app é só seu, e mude para a sua
+**antes** de compartilhar com alguém.
 
 No PC, uma vez só, no PowerShell, de dentro da pasta do projeto:
 

@@ -21,6 +21,12 @@
 !assets/
 !assets/*.png
 
+# A chave de teste. NAO e segredo: senha 'android', alias
+# 'androiddebugkey', os valores de sempre. Ela existe para que toda
+# compilacao saia com a MESMA assinatura e uma versao instale por cima da
+# outra. Para distribuir nao serve -- a chave de verdade vive nos secrets.
+!chave-de-teste.jks
+
 !.github/
 !.github/*.py
 !.github/*.ps1

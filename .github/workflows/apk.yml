@@ -147,23 +147,51 @@ jobs:
           SENHA_ALIAS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -e
-          if [ -z "$CHAVE" ] || [ -z "$SENHA_LOJA" ] || [ -z "$ALIAS" ] || [ -z "$SENHA_ALIAS" ]; then
-            echo "ERRO: faltam os secrets da chave de assinatura."
-            echo "Precisa dos quatro: ANDROID_KEYSTORE_BASE64,"
-            echo "ANDROID_KEYSTORE_PASSWORD, ANDROID_KEY_ALIAS e"
-            echo "ANDROID_KEY_PASSWORD. O LEIA-ME explica como gerar."
-            exit 1
-          fi
-
           G=android/app/build.gradle
+
+          # Duas chaves possiveis.
+          #
+          # A PROPRIA, vinda dos secrets, e a de distribuir: so voce a tem.
+          #
+          # A DE TESTE, chave-de-teste.jks, esta versionada aqui e serve
+          # enquanto a propria nao existe. Ela nao e segredo nenhum: senha
+          # 'android', alias 'androiddebugkey', os valores de sempre, e o
+          # arquivo esta num repositorio publico. Qualquer um pode assinar
+          # com ela -- por isso ela serve para testar, e NAO para distribuir.
+          #
+          # O que ela resolve: sem nenhuma chave fixa, o runner inventa uma
+          # aleatoria a cada compilacao e o Android recusa instalar por cima
+          # da anterior. Com ela, toda versao tem a mesma assinatura e a
+          # atualizacao funciona -- chega de desinstalar a cada teste.
+          if [ -n "$CHAVE" ] && [ -n "$SENHA_LOJA" ] && [ -n "$ALIAS" ] && [ -n "$SENHA_ALIAS" ]; then
+            echo "$CHAVE" | base64 -d > android/app/chave.jks
+            test -s android/app/chave.jks || { echo "ERRO: keystore vazia (base64 invalido?)"; exit 1; }
+            echo "chave: a sua, vinda dos secrets"
+            echo "MODO_CHAVE=propria" >> $GITHUB_ENV
+          else
+            test -f chave-de-teste.jks || { echo "ERRO: falta chave-de-teste.jks"; exit 1; }
+            cp chave-de-teste.jks android/app/chave.jks
+            echo ""
+            echo "  ================================================================"
+            echo "   ASSINADO COM A CHAVE DE TESTE"
+            echo ""
+            echo "   Os secrets da chave propria nao estao definidos, entao este"
+            echo "   APK saiu com a chave publica do repositorio. Para testar no"
+            echo "   seu aparelho, serve: a assinatura e sempre a mesma, entao"
+            echo "   uma versao instala por cima da outra."
+            echo ""
+            echo "   Para DISTRIBUIR, nao serve: a chave esta no repositorio e"
+            echo "   qualquer um pode assinar um APK que o Android considera"
+            echo "   este mesmo app. O LEIA-ME explica como gerar a sua."
+            echo "  ================================================================"
+            echo ""
+            echo "MODO_CHAVE=teste" >> $GITHUB_ENV
+          fi
 
           # A versao vem do numero da execucao: sempre crescente, nunca repete.
           sed -i "s/versionCode 1$/versionCode ${{ github.run_number }}/" "$G"
           sed -i 's/versionName "1.0"/versionName "1.0.${{ github.run_number }}"/' "$G"
           grep -q "versionCode ${{ github.run_number }}" "$G" || { echo "ERRO: versionCode nao trocou"; exit 1; }
-
-          echo "$CHAVE" | base64 -d > android/app/chave.jks
-          test -s android/app/chave.jks || { echo "ERRO: keystore vazia (base64 invalido?)"; exit 1; }
 
           # As senhas entram por variavel de ambiente: escreve-las no
           # build.gradle as deixaria no log do proprio Actions.
@@ -185,6 +213,10 @@ jobs:
           ALIAS:       ${{ secrets.ANDROID_KEY_ALIAS }}
           SENHA_ALIAS: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
+          # Vazios quando nao ha secrets: ai valem os da chave de teste.
+          export SENHA_LOJA="${SENHA_LOJA:-android}"
+          export ALIAS="${ALIAS:-androiddebugkey}"
+          export SENHA_ALIAS="${SENHA_ALIAS:-android}"
           cd android
           chmod +x gradlew
           # release, e nao debug: o build de debug marca o app como
@@ -223,5 +255,5 @@ jobs:
           gh release create "v${{ github.run_number }}" \
             "${{ steps.apk.outputs.nome }}" \
             --title "IA Off Celular v${{ github.run_number }}" \
-            --notes "Busca no Hugging Face, link ou caminho manual, e varredura dos modelos ja no aparelho." \
+            --notes "Assinado com a chave: ${MODO_CHAVE}. Com 'teste', serve para instalar e atualizar no seu aparelho, mas nao para distribuir: a chave esta no repositorio." \
             || gh release upload "v${{ github.run_number }}" "${{ steps.apk.outputs.nome }}" --clobber
