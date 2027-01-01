@@ -34,6 +34,32 @@ carregar, aparência, diagnóstico — mora na folha de ajustes, no ⋮.
 - Mostra a resposta em **Markdown**: títulos, listas, negrito, citações e
   blocos de código com botão de copiar.
 
+## Qual arquivo baixar faz mais diferença que o código
+
+Medido no aparelho, num Qwen2.5-3B: **1,2 tok/s em IQ3_M**. O mesmo modelo
+em Q4_0 tende a ser várias vezes mais rápido. Dois motivos se somam.
+
+**O repack.** O llama.cpp reorganiza os pesos na carga para um formato que
+as instruções do ARM processam várias linhas de uma vez — é a otimização
+que o passo "Acelerar o llama.cpp para o ARM real" liga. Mas ela só existe
+para alguns tipos, e a lista está no próprio código que compilamos, em
+`ggml-cpu/repack.cpp`:
+
+    F32, IQ4_NL, Q2_K, Q4_0, Q4_K, Q8_0, Q8_K
+
+Um arquivo fora dessa lista não recebe nada desse trabalho.
+
+**As i-quants.** Os tipos `IQ*` reconstroem cada peso por tabela de
+consulta, em vez de conta direta. Comprimem mais e decodificam mais
+devagar.
+
+Junte os dois e um `IQ3_M` fica sem o repack **e** com a tabela de consulta
+— o pior dos dois mundos num celular. O app agora diz isso na lista de
+arquivos, antes do download, e no estado do modelo carregado.
+
+`Q4_0` é o melhor caso: está na lista e é o tipo para o qual o caminho ARM
+foi escrito.
+
 ## A janela da conversa
 
 Aqui estava o motivo de até um “bom dia” custar caro.

@@ -120,6 +120,10 @@ body{ font-family:var(--texto); font-size:var(--base); line-height:1.55; color:v
 .anexo-tx i{ font-style:normal; font-size:.7rem; color:var(--fraco); overflow:hidden;
   text-overflow:ellipsis; white-space:nowrap; }
 .anexo-aviso .anexo-tx i{ color:var(--aviso); white-space:normal; }
+/* A velocidade da quantizacao: o numero real so aparece depois de baixar
+   1,8 GB e conversar, entao a cor tem que avisar antes disso. */
+.arq.v-lento .s{ color:var(--erro); }
+.arq.v-rapido .s{ color:var(--realce); }
 .anexo button{ flex:none; width:28px; height:28px; border-radius:50%; border:none;
   background:transparent; color:var(--fraco); font:inherit; font-size:14px; cursor:pointer; }
 .envio .clipe{ flex:none; width:46px; height:46px; border-radius:50%; border:1px solid var(--borda);
@@ -1363,6 +1367,53 @@ function classePorTamanho(b){
   // tende a matar o app antes de o modelo terminar de carregar.
   return b < 1.6e9 ? 'cabe' : b < 3e9 ? 'aperta' : 'nao';
 }
+/* ===================== velocidade da quantizacao =====================
+
+   Nem todo .gguf do mesmo modelo anda igual nesta CPU, e a diferenca e
+   enorme -- medido num Qwen2.5-3B no aparelho: 1,2 tok/s em IQ3_M.
+
+   Dois motivos se somam.
+
+   1. O REPACK. O llama.cpp reorganiza os pesos na carga para um formato
+      que as instrucoes do ARM processam varias linhas de uma vez. E a
+      otimizacao que este app compila de proposito -- veja o passo
+      'Acelerar o llama.cpp para o ARM real' no workflow. Mas ela so
+      existe para alguns tipos, e a lista esta no proprio codigo que
+      compilamos, em ggml-cpu/repack.cpp:
+
+          F32, IQ4_NL, Q2_K, Q4_0, Q4_K, Q8_0, Q8_K
+
+      Um arquivo fora dessa lista nao recebe nada desse trabalho.
+
+   2. As I-QUANTS (IQ*) reconstroem cada peso por tabela de consulta, em
+      vez de conta direta. Comprimem mais e decodificam mais devagar.
+
+   Junte os dois: um IQ3_M fica sem o repack E com a tabela de consulta.
+   O pior dos dois mundos num celular.
+
+   Q4_0 e o melhor caso: esta na lista e e o tipo para o qual o caminho
+   ARM foi escrito. */
+const REPACK = ['q4_0','q4_k','q2_k','iq4_nl','q8_0','q8_k','f32'];
+
+function quantDoNome(nome){
+  // bartowski, unsloth e companhia: Modelo-Q4_K_M.gguf, modelo.IQ3_M.gguf
+  const m = /[.\-_]((?:iq|q)\d+(?:_[a-z0-9]+)*|f16|bf16|f32)(?=[.\-_]|$)/i
+              .exec(String(nome || '').replace(/\.gguf$/i, ''));
+  return m ? m[1].toLowerCase() : '';
+}
+
+function velocidadeDaQuant(nome){
+  const q = quantDoNome(nome);
+  if(!q) return null;
+  if(/^(f16|bf16|f32)$/.test(q)) return { classe:'lento', rotulo:'sem quantizar \u2014 enorme e lento' };
+  const temRepack = REPACK.some(r => q === r || q.startsWith(r + '_'));
+  if(q === 'q4_0')               return { classe:'rapido', rotulo:'r\u00e1pido nesta CPU' };
+  if(temRepack && /^q8/.test(q)) return { classe:'medio',  rotulo:'r\u00e1pido, por\u00e9m pesado' };
+  if(temRepack)                  return { classe:'rapido', rotulo:'r\u00e1pido nesta CPU' };
+  if(/^iq/.test(q))              return { classe:'lento',  rotulo:'lento nesta CPU (i-quant)' };
+  return { classe:'medio', rotulo:'velocidade m\u00e9dia' };
+}
+
 const veredito = b => !b ? 'tamanho desconhecido'
   : (b < 1.6e9 ? 'ok' : b < 3e9 ? 'justo' : 'grande demais');
 function marcar(el){
@@ -1401,9 +1452,12 @@ function linhaArquivo(repo, a){
   d.className = 'arq ' + (partes ? 'nao' : classePorTamanho(a.tam));
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = a.nome;
+  const v = partes ? null : velocidadeDaQuant(a.nome);
   d.querySelector('.s').textContent = partes
     ? 'parte ' + Number(partes[1]) + ' de ' + Number(partes[2]) + ' · precisa de todas'
-    : (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam);
+    : (a.tam ? gb(a.tam) + ' · ' : '') + veredito(a.tam) +
+      (v ? ' · ' + v.rotulo : '');
+  if(v) d.classList.add('v-' + v.classe);
   d.onclick = () => { marcar(d); usarRemoto(urlDoArquivo(repo, a.nome), a.nome, a.tam); };
   return d;
 }
@@ -1820,7 +1874,10 @@ function linhaLocal(caminho, nome, tam, onde){
   d.className = 'arq ' + (classePorTamanho(tam) || 'cabe');
   d.innerHTML = '<span class="n"></span><span class="s"></span>';
   d.querySelector('.n').textContent = nome;
-  d.querySelector('.s').textContent = (tam ? gb(tam)+' · ' : '') + onde;
+  const v = velocidadeDaQuant(nome);
+  d.querySelector('.s').textContent = (tam ? gb(tam)+' · ' : '') + onde +
+    (v ? ' · ' + v.rotulo : '');
+  if(v) d.classList.add('v-' + v.classe);
   // Ele pediu: escolher o que ja esta no aparelho e carregar na hora, sem
   // um segundo botao em outro cartao.
   d.onclick = () => { marcar(d); usarLocal(caminho, nome, tam); carregarModelo(); };
@@ -2014,10 +2071,18 @@ async function carregarModelo(){
       $('nome-modelo').textContent = NOME_CARREGADO;
       const nt = Number($('thr').value);
       estadoTopo('ok','pronto · ' + nt + (nt === 1 ? ' thread' : ' threads'));
+      const vq = velocidadeDaQuant(NOME_CARREGADO);
       $('estado-modelo').textContent = 'Carregado em ' + seg + 's' +
         (d.nParams ? ' · ' + (d.nParams/1e9).toFixed(2) + 'B parâmetros' : '') +
-        ' · modo ' + MODO_CTX;
-      $('estado-modelo').className = 'nota bom';
+        ' · modo ' + MODO_CTX + (vq ? ' · ' + vq.rotulo : '');
+      // Um i-quant carregado explica sozinho uma resposta arrastada. Sem
+      // isto a culpa cai no app ou no aparelho, que nao tem nenhuma.
+      $('estado-modelo').className = 'nota ' + (vq && vq.classe === 'lento' ? 'ruim' : 'bom');
+      if(vq && vq.classe === 'lento'){
+        log('ATENÇÃO: ' + quantDoNome(NOME_CARREGADO).toUpperCase() +
+            ' não recebe a aceleração de ARM deste app. Um Q4_0 do mesmo ' +
+            'modelo tende a responder várias vezes mais rápido.');
+      }
       $('bt-descarregar').disabled = false;
       // Guardar qual modelo estava carregado: fechar o app e ter que achar o
       // arquivo de novo toda vez e o tipo de atrito que faz desistir.
