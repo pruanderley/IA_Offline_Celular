@@ -24,7 +24,7 @@ ok(/memória/.test(b2), 'proíbe versículo de memória');
 
 console.log('\n== 3. pedido curto traz um, palavra solta nao traz nada ==');
 for(const w of ['perdão','fé','amor']){
-  const r = B.consultar('me fale sobre ' + w);
+  const r = B.consultar('um versículo sobre ' + w);
   ok(r.versiculos.length === 1, 'pedir "' + w + '" devolve 1', 'n=' + r.versiculos.length);
   const so = B.consultar(w);
   ok(so.versiculos.length === 0, 'digitar "' + w + '" sozinho nao dispara', so.tipo);
@@ -45,7 +45,7 @@ for(const [q,n] of refs){
 }
 
 console.log('\n== 6. não inventa referência onde não há ==');
-const naoSao = ['tenho 3 filhos','me fale sobre o amor','o que é a fé','orei 2 vezes hoje'];
+const naoSao = ['tenho 3 filhos','um versículo sobre o amor','o que é a fé','orei 2 vezes hoje'];
 for(const q of naoSao){
   const r = B.consultar(q);
   ok(r.tipo !== 'referencia', '"' + q + '" não vira referência', 'tipo=' + r.tipo);

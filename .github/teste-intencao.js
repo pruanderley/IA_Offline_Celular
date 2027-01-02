@@ -1,13 +1,16 @@
-/* QUANDO A BIBLIA DEVE FALAR, E QUANDO DEVE FICAR QUIETA
+/* QUANDO O VERSICULO ENTRA, E QUANDO NAO ENTRA
 
-   Estar na tabela de assuntos dizia "isto e assunto biblico", e isso
-   bastava para disparar um versiculo. So que 20 dos 92 assuntos sao
-   palavras do dia a dia -- trabalho, familia, filhos, pais, verdade,
-   paz, morte, lingua. Entao escrever "meu trabalho esta dificil"
-   recebia Colossenses 3:23 sem ninguem ter pedido nada.
+   "Me faca um resumo sobre a palavra perdao, resumo biblicamente
+   falando" recebia 1 Joao 1:9 e, no lugar do resumo, uma frase sobre
+   aquele versiculo. O pedido era resumo.
 
-   A regra agora: o assunto nao e o pedido. Ou a pessoa pergunta, ou
-   manda falar, ou nomeia a Escritura. */
+   Duas regras anteriores erraram o mesmo ponto. A primeira disparava
+   porque a palavra estava na tabela de assuntos -- e 20 dos 92
+   assuntos sao palavras do dia a dia. A segunda disparava porque havia
+   pergunta ou ordem de falar -- confundindo "a pessoa quer resposta"
+   com "a pessoa quer texto biblico".
+
+   O versiculo entra quando e pedido pelo nome. Nada menos. */
 const path = require('path');
 global.window = global;
 require(path.join(__dirname, '..', 'www', 'biblia-jfa.js'));
@@ -15,14 +18,6 @@ require(path.join(__dirname, '..', 'www', 'biblia.js'));
 const B = window.Biblia;
 
 let falhas = 0;
-function fala(pergunta, porque){
-  const r = B.consultar(pergunta);
-  const ok = r.versiculos.length > 0;
-  if(!ok) falhas++;
-  console.log('  ' + (ok ? 'PASSA ' : 'FALHA ') + ' fala   "' + pergunta + '"' +
-              (ok ? '   ' + B.citar(r.versiculos[0]) : '   nao trouxe nada') +
-              (porque ? '   (' + porque + ')' : ''));
-}
 function cala(pergunta, porque){
   const r = B.consultar(pergunta);
   const ok = r.versiculos.length === 0;
@@ -31,55 +26,57 @@ function cala(pergunta, porque){
               (ok ? '' : '   disparou ' + B.citar(r.versiculos[0])) +
               (porque ? '   (' + porque + ')' : ''));
 }
+function fala(pergunta, porque){
+  const r = B.consultar(pergunta);
+  const ok = r.versiculos.length > 0;
+  if(!ok) falhas++;
+  console.log('  ' + (ok ? 'PASSA ' : 'FALHA ') + ' fala   "' + pergunta + '"' +
+              (ok ? '   ' + B.citar(r.versiculos[0]) : '   nao trouxe nada') +
+              (porque ? '   (' + porque + ')' : ''));
+}
 
-console.log('\n== palavra solta nao dispara, mesmo estando na Biblia ==');
-cala('VIDA', 'o exemplo do pastor');
-cala('vida');
+console.log('\n== pedir resumo e pedir resumo ==');
+cala('Me faça um resumo sobre a palavra perdão, resumo biblicamente falando',
+     'a frase exata do pastor');
+cala('Faça um resumo sobre fé');
+cala('me faça um resumo sobre amor');
+cala('resuma o que é humildade');
+
+console.log('\n== pedir explicacao tambem nao e pedir versiculo ==');
+cala('me fale sobre fé');
+cala('me explique a palavra amor');
+cala('o que é perdão');
+cala('como vencer a ansiedade?');
+cala('qual a diferença entre graça e misericórdia');
+
+console.log('\n== palavra solta e conversa continuam calando ==');
+cala('VIDA', 'o primeiro exemplo do pastor');
 cala('trabalho', 'esta na tabela de assuntos');
-cala('família', 'esta na tabela');
-cala('paz', 'esta na tabela');
-cala('morte', 'esta na tabela');
-cala('verdade', 'esta na tabela');
-
-console.log('\n== frase do dia a dia nao dispara ==');
 cala('meu trabalho está difícil');
 cala('minha família está bem');
-cala('meus filhos chegaram da escola');
-cala('a verdade é que estou cansado');
-cala('comprei um carro novo');
 cala('bom dia');
 cala('obrigado pela ajuda');
 
-console.log('\n== perguntar dispara ==');
-fala('o que a bíblia diz sobre trabalho');
+console.log('\n== nomear o texto dispara ==');
+fala('me dê um versículo sobre perdão');
 fala('qual versículo fala de medo');
-fala('o que Deus diz sobre a família?');
-fala('como vencer a ansiedade?', 'tem "como" e tem assunto');
+fala('uma passagem sobre fé');
+fala('um texto bíblico sobre ansiedade');
+fala('o que a bíblia diz sobre perdão');
+fala('um salmo para o culto');
 
-console.log('\n== mandar falar dispara ==');
-fala('me fale sobre fé');
-fala('Faça um resumo sobre fé');
-fala('me explique a palavra amor');
-fala('cite algo sobre perdão');
-
-console.log('\n== nomear a Escritura dispara sozinho ==');
-fala('um versículo para hoje', 'nomeou versiculo');
-fala('preciso de uma passagem para o culto');
-fala('algo dos salmos', 'nomeou salmos');
-
-console.log('\n== referencia dispara sempre, sem pedir licenca ==');
+console.log('\n== referencia dispara sempre ==');
 fala('João 3:16');
 fala('Sl 23');
 fala('At 2:42', 'a abreviatura que o pastor consertou');
+fala('1Co 13:4-7');
 
-console.log('\n== o que o pastor pode querer rever ==');
-/* Estes calam hoje. Sao declaracoes, nao pedidos -- mas num aplicativo
-   pastoral alguem pode querer que o consolo venha sem ser pedido.
-   A escolha e dele; o teste so registra o que acontece. */
-for(const q of ['estou com medo', 'estou triste', 'perdi meu pai']){
-  const r = B.consultar(q);
-  console.log('        ' + (r.versiculos.length ? 'fala' : 'cala') + '   "' + q + '"');
-}
+console.log('\n== e o resumo, quando pedido com o texto, traz os dois ==');
+const duplo = B.consultar('me dê um versículo sobre perdão e um resumo dele');
+const ok = duplo.versiculos.length === 1;
+if(!ok) falhas++;
+console.log('  ' + (ok ? 'PASSA ' : 'FALHA ') + ' um versículo só, e o modelo faz o resumo   ' +
+            (duplo.versiculos[0] ? B.citar(duplo.versiculos[0]) : '—'));
 
 console.log(falhas ? '\n' + falhas + ' FALHA(S)\n' : '\nTodos passaram.\n');
 process.exit(falhas ? 1 : 0);
