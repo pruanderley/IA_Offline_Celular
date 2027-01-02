@@ -211,6 +211,12 @@ textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14p
   scroll-margin-top:20px; }
 .carta.destaque{ border-color:var(--realce); }
 .titulo[hidden]{ display:none; }
+/* O cartao de versiculos nao e fala da IA: e texto lido de um arquivo. A
+   barra lateral marca essa diferenca sem precisar de legenda. */
+.fala.versiculos .corpo{ border-left:3px solid var(--realce); padding-left:12px; }
+.fala.versiculos .vs{ margin:0 0 9px; }
+.fala.versiculos .vs:last-child{ margin-bottom:0; }
+.fala.versiculos .vs b{ color:var(--realce); font-weight:600; }
 .titulo{ font-size:.7rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:0 0 12px; }
 label{ display:block; font-size:.84rem; color:var(--fraco); margin:12px 0 6px; }
@@ -312,6 +318,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     <div id="ajustes-raiz">
       <button class="linha-menu" data-pagina="pag-modelo"><span class="lm-n">Modelo</span><span class="lm-v" id="v-modelo"></span><span class="lm-s">›</span></button>
       <button class="linha-menu" data-pagina="pag-biblioteca"><span class="lm-n">Modelos</span><span class="lm-v" id="v-biblioteca"></span><span class="lm-s">›</span></button>
+      <button class="linha-menu" data-pagina="pag-biblia"><span class="lm-n">Bíblia</span><span class="lm-v" id="v-biblia"></span><span class="lm-s">›</span></button>
       <button class="linha-menu" data-pagina="pag-conversa"><span class="lm-n">Comportamento da IA</span><span class="lm-s">›</span></button>
       <button class="linha-menu" data-pagina="pag-aparencia"><span class="lm-n">Aparência</span><span class="lm-v" id="v-aparencia"></span><span class="lm-s">›</span></button>
       <button class="linha-menu" data-pagina="pag-diag"><span class="lm-n">Diagnóstico</span><span class="lm-s">›</span></button>
@@ -394,6 +401,24 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
     </section>
     </div>
 
+    <div class="pagina" id="pag-biblia" data-titulo="Bíblia" hidden>
+      <section class="carta">
+        <p class="titulo" hidden>BÍBLIA</p>
+        <label class="marcar">
+          <input type="checkbox" id="usar-biblia">
+          <span>Consultar a Bíblia nas respostas</span>
+        </label>
+        <p class="nota">Com isto ligado, o aplicativo procura no texto da
+          Bíblia antes de perguntar ao modelo, e entrega os versículos
+          encontrados junto da sua pergunta.</p>
+        <p class="nota">O versículo não é escrito pela IA — ele é achado no
+          arquivo e aparece na tela na hora, com a referência, antes mesmo de
+          o modelo começar a responder. É isso que impede uma citação
+          inventada: o texto não passa pela memória do modelo para existir.</p>
+        <p class="nota" id="estado-biblia">—</p>
+      </section>
+    </div>
+
     <div class="pagina" id="pag-conversa" data-titulo="Comportamento da IA" hidden>
     <section class="carta">
       <p class="titulo">CONVERSA</p>
@@ -471,6 +496,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
   </div>
 </section>
 
+<script src="biblia.js?v=1"></script>
 <script>
 /* ===========================================================================
    IA Off Celular — conversa com um modelo que roda dentro do aparelho.
@@ -683,6 +709,7 @@ function pintarRaiz(){
                               ? nm : 'nenhum carregado';
   const n = $('locais') ? $('locais').querySelectorAll('.arq').length : 0;
   $('v-biblioteca').textContent = n ? (n + ' no aparelho') : '';
+  if($('v-biblia')) $('v-biblia').textContent = USAR_BIBLIA ? 'ligada' : 'desligada';
   const t = document.querySelector('#temas .cor[aria-pressed="true"]');
   $('v-aparencia').textContent = (t && t.title) || '';
 }
@@ -1075,7 +1102,11 @@ function desenharMensagens(lista){
   $('conversa').innerHTML = '';
   for(const m of lista){
     MENSAGENS.push(m);
-    const d = bolha(m.role, m.content);
+    if(m.role === 'versiculos'){ if(m.achado) cartaoBiblico(m.achado); continue; }
+    // Na bolha do usuario vai o que ele escreveu, nao o que foi montado
+    // para o modelo: anexos e versiculos entram no content e nao devem
+    // reaparecer na tela como se ele tivesse digitado tudo aquilo.
+    const d = bolha(m.role, m.role === 'user' ? (m.mostrar || m.content) : m.content);
     if(m.role !== 'user' && m.ritmo){
       const r = document.createElement('span');
       r.className='ritmo'; r.textContent = m.ritmo;
@@ -1174,8 +1205,28 @@ async function enviar(){
   }
 
   if($('conversa').querySelector('.vazio')) $('conversa').innerHTML = '';
+
+  /* A consulta acontece aqui, antes de o modelo existir na jogada. Os
+     versículos entram no texto que vai para ele -- não no texto de
+     sistema, que fica no começo do prompt e é justamente a parte que o
+     cache de atenção reaproveita: mexer ali a cada mensagem jogaria
+     fora o cache da conversa inteira. */
+  let achadoBiblico = null;
+  if(USAR_BIBLIA && window.Biblia && window.Biblia.pronta()){
+    achadoBiblico = window.Biblia.consultar(texto, 6);
+    const bloco = window.Biblia.blocoParaModelo(achadoBiblico);
+    if(bloco) texto = bloco + '\n\nPergunta: ' + texto;
+  }
+
   MENSAGENS.push({ role:'user', content:texto, mostrar });
   bolha('user', mostrar); reindexar();
+  if(achadoBiblico && (achadoBiblico.versiculos.length || achadoBiblico.tipo === 'fora-de-faixa')){
+    // content vazio de proposito: janelaDeMensagens filtra por content, e
+    // os versiculos ja foram para o modelo dentro da pergunta. Mandar de
+    // novo seria pagar o mesmo prompt duas vezes.
+    MENSAGENS.push({ role:'versiculos', content:'', achado: achadoBiblico });
+    cartaoBiblico(achadoBiblico);
+  }
   $('entrada').value=''; ajustarAltura(); aoFim();
 
   const resposta = bolha('assistant', '');
@@ -1573,6 +1624,82 @@ $('projetor-arquivo').addEventListener('change', async e => {
   });
 });
 
+/* ---------- Bíblia ----------
+   Os 31.104 versículos são 3,9 MB de JavaScript. Carregar isso na
+   abertura atrasaria o app para todo mundo, inclusive para quem nunca
+   vai usar. Então os dados só entram quando a consulta é ligada, e daí
+   em diante ficam. A camada de busca (biblia.js) é pequena e vem
+   sempre: é ela que sabe responder se há dados ou não. */
+let USAR_BIBLIA = false;
+function carregarBiblia(){
+  if(window.bibleData_JFA) return Promise.resolve(true);
+  return new Promise(resolve => {
+    const e = document.createElement('script');
+    e.src = 'biblia-jfa.js';
+    e.onload = () => { log('texto da Bíblia carregado'); resolve(true); };
+    e.onerror = () => { log('não consegui carregar o texto da Bíblia'); resolve(false); };
+    document.head.appendChild(e);
+  });
+}
+function pintarBiblia(){
+  const pronta = window.Biblia && window.Biblia.pronta();
+  const c = pronta && window.Biblia.contagem();
+  if($('v-biblia')) $('v-biblia').textContent = USAR_BIBLIA ? 'ligada' : 'desligada';
+  if(!$('estado-biblia')) return;
+  if(!USAR_BIBLIA)
+    recado('estado-biblia', 'Desligado: a IA responde do que lembra, e pode citar errado.');
+  else if(c)
+    recado('estado-biblia', c.livros + ' livros · ' + c.capitulos + ' capítulos · ' +
+      c.versiculos.toLocaleString('pt-BR') + ' versículos prontos. João Ferreira de ' +
+      'Almeida, Revista e Corrigida.');
+  else
+    recado('estado-biblia', 'Não consegui carregar o texto da Bíblia.', true);
+}
+async function ligarBiblia(v){
+  USAR_BIBLIA = !!v;
+  guardar('biblia', USAR_BIBLIA ? '1' : '0');
+  if(USAR_BIBLIA && !(window.Biblia && window.Biblia.pronta())){
+    recado('estado-biblia', 'Carregando o texto…');
+    const deu = await carregarBiblia();
+    if(!deu){ USAR_BIBLIA = false; if($('usar-biblia')) $('usar-biblia').checked = false; }
+  }
+  pintarBiblia();
+}
+/* O cartão não é fala da IA: é texto lido de um arquivo, e por isso
+   aparece antes de o modelo começar. Numa resposta que leva um minuto,
+   ter o versículo exato no primeiro segundo é o ganho todo. */
+function cartaoBiblico(a){
+  const d = document.createElement('div');
+  d.className = 'fala ela versiculos';
+  const q = document.createElement('span');
+  q.className = 'quem'; q.textContent = 'BÍBLIA · JFA';
+  d.appendChild(q);
+  const c = document.createElement('div');
+  c.className = 'corpo';
+  if(a.tipo === 'fora-de-faixa'){
+    c.textContent = a.livro + ' vai até o ' + a.oque + ' ' + a.limite + '.';
+  }else{
+    (a.versiculos || []).forEach(v => {
+      const linha = document.createElement('p');
+      linha.className = 'vs';
+      const ref = document.createElement('b');
+      ref.textContent = window.Biblia.citar(v);
+      linha.appendChild(ref);
+      linha.appendChild(document.createTextNode('  ' + v.texto));
+      c.appendChild(linha);
+    });
+    if(a.cortado){
+      const n = document.createElement('p');
+      n.className = 'nota';
+      n.textContent = 'Mostrando os primeiros 25 versículos do capítulo.';
+      c.appendChild(n);
+    }
+  }
+  d.appendChild(c);
+  $('conversa').appendChild(d);
+  return d;
+}
+
 /* ---------- historico de conversas ---------- */
 /* Antes existia uma conversa só. Tocar em ✛ apagava o que estava na tela, e
    o que tinha sido conversado ali não voltava mais. Agora a conversa sai da
@@ -1602,7 +1729,7 @@ function gravarConversas(lista){
 }
 function tituloDe(msgs){
   const p = (msgs || []).find(m => m && m.role === 'user');
-  const t = String((p && p.content) || '').replace(/\s+/g, ' ').trim();
+  const t = String((p && (p.mostrar || p.content)) || '').replace(/\s+/g, ' ').trim();
   if(!t) return 'Conversa sem título';
   return t.length > 44 ? t.slice(0, 44) + '…' : t;
 }
@@ -2591,6 +2718,10 @@ function iniciar(){
                    ? SISTEMA_PADRAO : sisGuardado;
   if(sisAtual !== sisGuardado) guardar('sistema', sisAtual);
   $('sistema').value = sisAtual;
+  USAR_BIBLIA = ler('biblia', '0') === '1';
+  $('usar-biblia').checked = USAR_BIBLIA;
+  $('usar-biblia').onchange = () => ligarBiblia($('usar-biblia').checked);
+  if(USAR_BIBLIA) carregarBiblia().then(pintarBiblia); else pintarBiblia();
   $('cortar').checked = ler('cortar', '1') !== '0';
   $('cortar').onchange = () => guardar('cortar', $('cortar').checked ? '1' : '0');
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);

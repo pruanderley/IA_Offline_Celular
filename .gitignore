@@ -10,6 +10,12 @@
 !www/
 !www/*.html
 
+# A camada de busca e o texto da Biblia (Almeida Revista e Corrigida).
+# Os 3,9 MB do texto so sao carregados quando a consulta e ligada, mas
+# precisam estar dentro do APK: o app tem que funcionar sem internet.
+!www/biblia.js
+!www/biblia-jfa.js
+
 # O PDF.js vive aqui para o app ler PDF sem internet. Nomeado um a um, e
 # nao como vendor/*, pelo mesmo motivo da lista branca existir.
 !www/vendor/
