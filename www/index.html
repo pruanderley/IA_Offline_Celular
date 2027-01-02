@@ -217,6 +217,13 @@ textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14p
 .fala.versiculos .vs{ margin:0 0 9px; }
 .fala.versiculos .vs:last-child{ margin-bottom:0; }
 .fala.versiculos .vs b{ color:var(--realce); font-weight:600; }
+.fala.conferencia .corpo{ border-left:3px solid var(--erro); padding-left:12px; }
+.fala.conferencia .quem{ color:var(--erro); }
+.fala.conferencia .cit{ margin:0 0 11px; }
+.fala.conferencia .cit:last-child{ margin-bottom:0; }
+.fala.conferencia .cit b{ color:var(--erro); font-weight:600; }
+.fala.conferencia .cit .disse{ color:var(--fraco); display:block; margin-top:3px; }
+.fala.conferencia .cit .certo{ display:block; margin-top:3px; }
 .titulo{ font-size:.7rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:0 0 12px; }
 label{ display:block; font-size:.84rem; color:var(--fraco); margin:12px 0 6px; }
@@ -1115,6 +1122,7 @@ function desenharMensagens(lista){
   for(const m of lista){
     MENSAGENS.push(m);
     if(m.role === 'versiculos'){ if(m.achado) cartaoBiblico(m.achado); continue; }
+    if(m.role === 'conferencia'){ if(m.ruins) cartaoConferencia(m.ruins); continue; }
     // Na bolha do usuario vai o que ele escreveu, nao o que foi montado
     // para o modelo: anexos e versiculos entram no content e nao devem
     // reaparecer na tela como se ele tivesse digitado tudo aquilo.
@@ -1345,6 +1353,17 @@ async function enviar(){
     marcar_md(txt || '(sem resposta)', corpo);
     ritmo.textContent = marca;
     MENSAGENS.push({ role:'assistant', content: txt, ritmo: marca });
+    /* Toda referencia que o modelo escreveu e procurada no arquivo, e o
+       que ele pos entre aspas e comparado com o que esta escrito. Nao
+       depende de o modelo obedecer a ordem nenhuma. */
+    if(txt && window.Biblia && window.Biblia.pronta()){
+      const ruins = window.Biblia.conferirCitacoes(txt)
+        .filter(c => c.situacao === 'nao-bate' || c.situacao === 'inexistente');
+      if(ruins.length){
+        MENSAGENS.push({ role:'conferencia', content:'', ruins: ruins });
+        cartaoConferencia(ruins);
+      }
+    }
     reindexar(); guardarConversa();
     GERANDO = false;
     $('bt-enviar').textContent='↑'; $('bt-enviar').classList.remove('parar');
@@ -1758,6 +1777,57 @@ async function ligarBiblia(v){
 /* O cartão não é fala da IA: é texto lido de um arquivo, e por isso
    aparece antes de o modelo começar. Numa resposta que leva um minuto,
    ter o versículo exato no primeiro segundo é o ganho todo. */
+/* O AVISO DE CITACAO QUE NAO CONFERE
+
+   So aparece quando ha o que avisar, e so sobre o que foi posto entre
+   aspas. Parafrase honesta ("em Joao 3:16 esta o amor de Deus") nao
+   vira acusacao: sem aspas nao ha citacao para conferir.
+
+   O texto verdadeiro vem junto. De nada adianta dizer "isto esta
+   errado" a quem prepara pregacao -- o que serve e o versiculo como
+   ele esta escrito. */
+function cartaoConferencia(ruins){
+  const d = document.createElement('div');
+  d.className = 'fala ela conferencia';
+  const q = document.createElement('span');
+  q.className = 'quem';
+  q.textContent = ruins.length === 1
+    ? 'ATEN\u00c7\u00c3O \u00b7 1 CITA\u00c7\u00c3O N\u00c3O CONFERE'
+    : 'ATEN\u00c7\u00c3O \u00b7 ' + ruins.length + ' CITA\u00c7\u00d5ES N\u00c3O CONFEREM';
+  d.appendChild(q);
+  const c = document.createElement('div');
+  c.className = 'corpo';
+  ruins.forEach(p => {
+    const linha = document.createElement('p');
+    linha.className = 'cit';
+    const ref = document.createElement('b');
+    ref.textContent = p.ref;
+    linha.appendChild(ref);
+    if(p.situacao === 'inexistente'){
+      linha.appendChild(document.createTextNode(
+        '  n\u00e3o existe \u2014 ' + p.livro + ' vai at\u00e9 o ' + p.oque + ' ' + p.limite + '.'));
+    }else{
+      const disse = document.createElement('span');
+      disse.className = 'disse';
+      disse.textContent = 'a IA escreveu: \u201c' + p.citado + '\u201d';
+      const certo = document.createElement('span');
+      certo.className = 'certo';
+      certo.textContent = 'o texto \u00e9: \u201c' + p.real + '\u201d';
+      linha.appendChild(disse);
+      linha.appendChild(certo);
+    }
+    c.appendChild(linha);
+  });
+  const n = document.createElement('p');
+  n.className = 'nota';
+  n.textContent = 'O modelo n\u00e3o tem a B\u00edblia na mem\u00f3ria: tem o formato de um ' +
+                  'vers\u00edculo. Confira sempre pelo texto acima, que veio do arquivo.';
+  c.appendChild(n);
+  d.appendChild(c);
+  $('conversa').appendChild(d);
+  return d;
+}
+
 function cartaoBiblico(a){
   const d = document.createElement('div');
   d.className = 'fala ela versiculos';

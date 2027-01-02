@@ -731,6 +731,127 @@
     return PEDE_BIBLIA.test(achatar(pergunta));
   }
 
+  /* CONFERIR O QUE O MODELO ESCREVEU
+
+     O cartao verde garante que o versiculo EXIBIDO nunca foi gerado --
+     foi encontrado no arquivo. Mas a resposta que vem depois dele nao
+     passava por garantia nenhuma, e um modelo de 2B nao tem a Biblia na
+     cabeca: tem o FORMATO de um versiculo, e preenche com o que soa
+     certo. Pedido "5 atitudes com fundamento biblico", ele devolveu
+     cinco citacoes entre aspas, com cinco referencias, e as cinco eram
+     inventadas. Uma delas punha "minha igreja" na boca de Deus em
+     Deuteronomio, onde a igreja ainda nao existe.
+
+     Aqui a mesma garantia passa a valer para o texto inteiro: toda
+     referencia que o modelo escrever e procurada no arquivo, e o que
+     ele poe entre aspas e comparado com o que esta escrito. Isso nao
+     depende de o modelo obedecer a ordem nenhuma. */
+
+  const ASPAS_ABRE = '"\u201c\u201e\u00ab\u2018';
+  const ASPAS_FECHA = '"\u201d\u201c\u00bb\u2019';
+
+  /* A citacao costuma vir antes da referencia -- "...texto" (Exodo
+     19:5) -- e as vezes depois, quando a referencia abre a frase:
+     Joao 3:16 diz: "...texto".
+
+     A distancia e curta de proposito. Numa lista de cinco atitudes, com
+     cinco citacoes, olhar 500 caracteres para tras pegava a aspa da
+     frase anterior e acusava de falsa uma citacao verdadeira. Entre a
+     aspa e a referencia cabem um parenteses, um ponto e um espaco --
+     nao cabe uma frase inteira. */
+  const VAO = 24;
+
+  function citacaoPerto(texto, ini, fim){
+    /* Para tras: a aspa que fecha tem que estar a poucos caracteres, e
+       sem quebra de linha no meio. Numa lista de cinco atitudes a aspa
+       da atitude anterior ficava perto o bastante, e uma citacao
+       verdadeira era acusada de falsa por causa da vizinha. */
+    const vaoAntes = texto.slice(Math.max(0, ini - VAO), ini);
+    if(vaoAntes.indexOf('\n') < 0){
+      const f = Math.max.apply(null, ASPAS_FECHA.split('').map(c => vaoAntes.lastIndexOf(c)));
+      if(f >= 0){
+        const posF = Math.max(0, ini - VAO) + f;
+        const antes = texto.slice(Math.max(0, posF - 800), posF);
+        const a = Math.max.apply(null, ASPAS_ABRE.split('').map(c => antes.lastIndexOf(c)));
+        if(a >= 0){
+          const dentro = antes.slice(a + 1);
+          if(dentro.replace(/\s/g, '').length >= 12) return dentro;
+        }
+      }
+    }
+    /* Para a frente: "Joao 3:16 diz: ..." -- a referencia abre a frase. */
+    const vaoDepois = texto.slice(fim, fim + VAO);
+    if(vaoDepois.indexOf('\n') >= 0) return '';
+    const aa = vaoDepois.search(new RegExp('[' + ASPAS_ABRE + ']'));
+    if(aa >= 0){
+      const resto = texto.slice(fim + aa + 1, fim + aa + 1 + 800);
+      const z = resto.search(new RegExp('[' + ASPAS_FECHA + ']'));
+      if(z > 0){
+        const dentro = resto.slice(0, z);
+        if(dentro.replace(/\s/g, '').length >= 12) return dentro;
+      }
+    }
+    return '';
+  }
+
+  /* Quanto do que foi posto entre aspas esta mesmo no versiculo. Conta
+     por palavra de quatro letras ou mais, que e onde mora o sentido:
+     "de", "que" e "os" casariam com qualquer coisa. Citacao de um
+     pedaco do versiculo da 1, que e o certo -- o que se procura aqui e
+     a citacao que nao tem nada a ver. */
+  function quantoBate(citado, real){
+    const pal = t => achatar(t).replace(/[^\p{L}\p{N}\s]/gu, ' ')
+                      .split(/\s+/).filter(x => x.length >= 4);
+    const a = pal(citado);
+    if(!a.length) return 1;
+    const b = new Set(pal(real));
+    let n = 0;
+    for(let i = 0; i < a.length; i++) if(b.has(a[i])) n++;
+    return n / a.length;
+  }
+
+  function conferirCitacoes(texto){
+    if(!dados() || !texto) return [];
+    const s = String(texto);
+    const re = new RegExp(RE_REF_SOLTA.source, 'giu');
+    const achados = [], vistos = new Set();
+    let m;
+    while((m = re.exec(s)) !== null){
+      let nome = m[1];
+      let vale = false;
+      for(;;){
+        if(acharLivro(nome) >= 0){ vale = true; break; }
+        const corte = nome.replace(/^\s*\S+\s+/, '');
+        if(corte === nome) break;
+        nome = corte;
+      }
+      if(!vale) continue;
+      /* Sem capitulo:versiculo nao e citacao, e numero solto atras de
+         um nome de livro ("Joao 20 pessoas"). */
+      if(!m[3]) continue;
+      const r = referencia(nome + ' ' + m[2] + ':' + m[3] + (m[4] ? '-' + m[4] : ''));
+      if(!r) continue;
+      const rotulo = r.ref || (nome + ' ' + m[2] + ':' + m[3]);
+      if(vistos.has(rotulo + '|' + m.index)) continue;
+      vistos.add(rotulo + '|' + m.index);
+      if(r.tipo === 'fora-de-faixa'){
+        achados.push({ ref: rotulo, situacao: 'inexistente', citado: '', real: '',
+                       oque: r.oque, limite: r.limite, livro: r.livro });
+        continue;
+      }
+      const real = r.versiculos.map(v => v.texto).join(' ');
+      const citado = citacaoPerto(s, m.index, m.index + m[0].length);
+      if(!citado){
+        achados.push({ ref: rotulo, situacao: 'sem-citacao', citado: '', real: real });
+        continue;
+      }
+      const bate = quantoBate(citado, real);
+      achados.push({ ref: rotulo, situacao: bate >= 0.5 ? 'confere' : 'nao-bate',
+                     citado: citado.trim(), real: real, bate: bate });
+    }
+    return achados;
+  }
+
   function consultar(pergunta, quantos){
     if(!dados()) return { tipo: 'sem-dados', versiculos: [] };
     const r = referencia(pergunta);
@@ -813,6 +934,7 @@
     consultar: consultar,
     quantosPedidos: quantosPedidos,
     conferirAssuntos: conferirAssuntos,
+    conferirCitacoes: conferirCitacoes,
     citar: citar,
     blocoParaModelo: blocoParaModelo,
     _achatar: achatar,

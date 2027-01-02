@@ -53,6 +53,7 @@ jobs:
           node .github/teste-biblia-assuntos.js
           node .github/teste-assunto-certo.js
           node .github/teste-intencao.js
+          node .github/teste-citacoes.js
           node .github/teste-janela-biblia.js
           node .github/teste-medicao.js
 
