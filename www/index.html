@@ -817,7 +817,10 @@ async function medirThreads(){
         params:{ prompt:'Conte de um a vinte.', n_predict:40, temperature:0 } });
       const seg = (Date.now()-t0)/1000;
       const toks = r.tokens_predicted || 0;
-      const taxa = toks/seg;
+      /* O prompt daqui e minusculo, entao toks/seg quase nao erra -- mas o
+         plugin mede a escrita sozinha, e e ela que decide o numero de
+         threads. Usar a medida dele sai de graca. */
+      const taxa = ((r && r.timings) || {}).predicted_per_second || toks/seg;
       log(n + ' threads: ' + taxa.toFixed(1) + ' tok/s (' + toks + ' em ' + seg.toFixed(1) + 's)');
       if(!melhor || taxa > melhor.taxa) melhor = { n, taxa };
     }catch(e){ log(n + ' threads: falhou (' + e.message + ')'); }
@@ -1385,23 +1388,38 @@ async function enviar(){
     const tm = (r && r.timings) || {};
     const seg = (Date.now()-t0)/1000;
     const toks = r.tokens_predicted || 0;
-    // O plugin nem sempre devolve o ritmo; com tokens e tempo na mao, a conta
-    // e trivial e o numero e o que interessa.
+    /* DUAS COISAS CUSTAM TEMPO, E TEM CONSERTO DIFERENTE
+
+       Ler o pedido (o sistema, o bloco de versiculos, a pergunta) e
+       escrever a resposta sao trabalhos separados, e o plugin devolve os
+       dois medidos: prompt_ms e predicted_ms.
+
+       A conta antiga dividia os tokens escritos pelo tempo INTEIRO. No
+       Android o plugin nao emite token enquanto gera, entao
+       primeiroToken fica nulo e o tempo inteiro era o unico numero -- 27
+       tokens em 64s viravam "0,4 tok/s", como se o modelo escrevesse
+       nesse ritmo. Nao escrevia: boa parte daqueles 64s foi lendo, e ler
+       tem outro remedio (pedido menor, cache de prefixo) que nao o de
+       escrever (outra quantizacao, outro modelo). Um numero que junta os
+       dois nao diz qual dos dois consertar. */
     const antes = primeiroToken ? (primeiroToken - t0)/1000 : 0;
-    const depois = primeiroToken ? (Date.now() - primeiroToken)/1000 : seg;
-    const porSeg = (toks > 1 && depois > 0) ? (toks - 1)/depois
-                 : (tm.predicted_per_second || (toks && seg ? toks/seg : 0));
-    /* "depois" so faz sentido quando houve uma primeira palavra marcada. No
-       Android o plugin nao emite token nenhum enquanto gera, entao
-       primeiroToken fica nulo e o numero e a media do tempo inteiro. Chamar
-       isso de "depois" era dizer uma coisa pela outra. */
-    encerrar(txt, (antes ? antes.toFixed(1) + 's até a 1ª palavra · ' : '') +
-      (porSeg ? porSeg.toFixed(1) + ' tok/s' + (antes ? ' depois' : '') + ' · ' : '') +
-      toks + ' tokens · ' + seg.toFixed(1) + 's');
+    const leu = tm.prompt_ms ? tm.prompt_ms/1000 : 0;
+    const escreveu = tm.predicted_ms ? tm.predicted_ms/1000
+                   : (primeiroToken ? (Date.now() - primeiroToken)/1000 : 0);
+    const porSeg = tm.predicted_per_second
+                 || (toks > 1 && escreveu > 0 ? (toks - 1)/escreveu : 0)
+                 || (toks && seg ? toks/seg : 0);
+    /* O tempo de leitura so aparece quando pesa: abaixo de um quarto do
+       total ele e ruido numa tela de celular. */
+    encerrar(txt, (antes ? antes.toFixed(1) + 's at\u00e9 a 1\u00aa palavra \u00b7 ' : '') +
+      (porSeg ? porSeg.toFixed(1) + ' tok/s \u00b7 ' : '') +
+      toks + ' tokens \u00b7 ' + seg.toFixed(1) + 's' +
+      (leu > seg/4 ? ' \u00b7 ' + leu.toFixed(0) + 's lendo o pedido' : ''));
     if(r && r.stopped_word) log('cortou a despedida em: ' + r.stopped_word);
-    log('prompt ' + (r.tokens_evaluated || '?') + ' tokens · ' +
-        antes.toFixed(1) + 's até a 1ª palavra · ' +
-        toks + ' gerados em ' + depois.toFixed(1) + 's (' + porSeg.toFixed(1) + ' tok/s)');
+    log('leu ' + (tm.prompt_n || r.tokens_evaluated || '?') + ' tokens em ' +
+        leu.toFixed(1) + 's (' + (tm.prompt_per_second || 0).toFixed(1) + ' tok/s) \u00b7 ' +
+        'escreveu ' + toks + ' em ' + escreveu.toFixed(1) + 's (' +
+        porSeg.toFixed(1) + ' tok/s) \u00b7 total ' + seg.toFixed(1) + 's');
   }catch(e){
     if(!CANCELADO){ encerrar(saiu, 'falhou: ' + e.message); log('erro ao gerar: ' + e.message); }
   }

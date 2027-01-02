@@ -52,6 +52,7 @@ jobs:
           node .github/teste-biblia-pedido.js
           node .github/teste-biblia-assuntos.js
           node .github/teste-janela-biblia.js
+          node .github/teste-medicao.js
 
       - name: Gerar o projeto Android
         run: |
