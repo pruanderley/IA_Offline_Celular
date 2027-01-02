@@ -209,6 +209,11 @@ button.suave:disabled{ opacity:.4; }
 .arq .s{ font-size:.72rem; color:var(--fraco); white-space:nowrap; flex:none; }
 .arq.cabe .s{ color:var(--realce); } .arq.aperta .s{ color:var(--aviso); } .arq.nao .s{ color:var(--erro); }
 .arq.escolhido{ border-color:var(--realce); background:color-mix(in srgb, var(--realce) 10%, transparent); }
+.arq .x{ flex:none; width:30px; height:30px; border-radius:50%; border:none; background:transparent;
+  color:var(--fraco); font:inherit; font-size:18px; line-height:1; cursor:pointer; }
+.arq .x:active{ color:var(--erro); }
+.arq .t{ flex:1; min-width:0; }
+.arq .t .n{ display:block; font-family:inherit; font-size:.88rem; word-break:break-word; }
 .filhos{ margin-left:12px; padding-left:10px; border-left:2px solid var(--borda); }
 .filhos:empty{ display:none; }
 
@@ -334,6 +339,12 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <label>Onde guardar</label>
       <div class="chips" id="destinos"></div>
       <p class="nota" id="nota-destino"></p>
+    </section>
+
+    <section class="carta">
+      <p class="titulo">HISTÓRICO</p>
+      <p class="nota" id="aviso-historico"></p>
+      <div id="historico"></div>
     </section>
 
     <section class="carta">
@@ -899,12 +910,12 @@ function reindexar(){
 function guardarConversa(){
   try{ localStorage.setItem('conversa', JSON.stringify(MENSAGENS.slice(-40))); }catch(e){}
 }
-function recuperarConversa(){
-  let velhas = [];
-  try{ velhas = JSON.parse(localStorage.getItem('conversa') || '[]'); }catch(e){}
-  if(!Array.isArray(velhas) || !velhas.length) return false;
+/* Desenhar saiu de dentro de recuperarConversa porque agora tem dois donos:
+   a conversa que sobreviveu ao fechar o app, e qualquer uma tirada do
+   historico. */
+function desenharMensagens(lista){
   $('conversa').innerHTML = '';
-  for(const m of velhas){
+  for(const m of lista){
     MENSAGENS.push(m);
     const d = bolha(m.role, m.content);
     if(m.role !== 'user' && m.ritmo){
@@ -914,6 +925,12 @@ function recuperarConversa(){
     }
   }
   reindexar(); aoFim();
+}
+function recuperarConversa(){
+  let velhas = [];
+  try{ velhas = JSON.parse(localStorage.getItem('conversa') || '[]'); }catch(e){}
+  if(!Array.isArray(velhas) || !velhas.length) return false;
+  desenharMensagens(velhas);
   return true;
 }
 const aoFim = () => { $('conversa').scrollTop = $('conversa').scrollHeight; };
@@ -1389,17 +1406,118 @@ $('projetor-arquivo').addEventListener('change', async e => {
   });
 });
 
+/* ---------- historico de conversas ---------- */
+/* Antes existia uma conversa só. Tocar em ✛ apagava o que estava na tela, e
+   o que tinha sido conversado ali não voltava mais. Agora a conversa sai da
+   tela para cá, e continua alcançável.
+
+   Fica tudo no localStorage, junto com o resto dos ajustes: é texto, não
+   pesa, e não depende de internet nem de permissão nenhuma. */
+const MAX_CONVERSAS = 30;
+function lerConversas(){
+  try{ const v = JSON.parse(localStorage.getItem('conversas') || '[]');
+       return Array.isArray(v) ? v : []; }catch(e){ return []; }
+}
+/* O localStorage tem teto e recusa a gravação inteira quando estoura --
+   perder as trinta por causa da trigésima primeira seria o pior resultado
+   possível. Então vai soltando a mais antiga até caber. */
+function gravarConversas(lista){
+  let l = lista.slice(0, MAX_CONVERSAS);
+  while(l.length){
+    try{ localStorage.setItem('conversas', JSON.stringify(l)); return l; }
+    catch(e){ l = l.slice(0, l.length - 1); }
+  }
+  /* Nem uma sozinha coube. Gravar a lista vazia aqui apagaria o que ja
+     estava guardado -- e setItem que falha nao chega a tocar no valor
+     anterior, entao ele continua inteiro. Melhor perder so a conversa nova
+     do que o historico todo. */
+  return lerConversas();
+}
+function tituloDe(msgs){
+  const p = (msgs || []).find(m => m && m.role === 'user');
+  const t = String((p && p.content) || '').replace(/\s+/g, ' ').trim();
+  if(!t) return 'Conversa sem título';
+  return t.length > 44 ? t.slice(0, 44) + '…' : t;
+}
+function quandoFoi(ts){
+  const d = new Date(ts || 0);
+  if(!ts || isNaN(d.getTime())) return '';
+  const hh = String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+  if(d.toDateString() === new Date().toDateString()) return hh;
+  return String(d.getDate()).padStart(2,'0') + '/' +
+         String(d.getMonth()+1).padStart(2,'0') + ' ' + hh;
+}
+function arquivar(msgs){
+  if(!msgs || !msgs.length) return;
+  const lista = lerConversas();
+  lista.unshift({ id: 'c' + Date.now() + Math.random().toString(36).slice(2,6),
+                  titulo: tituloDe(msgs), quando: Date.now(), msgs: msgs.slice(-40) });
+  gravarConversas(lista);
+}
+function apagarConversa(id){
+  gravarConversas(lerConversas().filter(c => c.id !== id));
+  pintarHistorico();
+  log('conversa apagada do histórico');
+}
+/* Abrir uma do histórico guarda antes a que está na tela -- senão trocar de
+   conversa viraria o mesmo sumiço que isto veio resolver. A escolhida sai da
+   lista e passa a ser a da tela, para não ficar em dois lugares ao mesmo
+   tempo. */
+function abrirConversa(id){
+  const alvo = lerConversas().find(c => c.id === id);
+  if(!alvo) return;
+  arquivar(MENSAGENS.slice());
+  gravarConversas(lerConversas().filter(c => c.id !== id));
+  MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
+  desenharMensagens(alvo.msgs || []);
+  guardarConversa();
+  pintarHistorico(); abrirMenu(false);
+  log('conversa aberta do histórico');
+}
+function pintarHistorico(){
+  const alvo = $('historico'); if(!alvo) return;
+  const lista = lerConversas();
+  alvo.innerHTML = '';
+  if(!lista.length){
+    recado('aviso-historico', 'Nada guardado ainda. Ao tocar em ✛ para começar outra, ' +
+      'a conversa que estiver na tela vem para cá.');
+    return;
+  }
+  recado('aviso-historico', lista.length + (lista.length === 1 ? ' conversa guardada.'
+    : ' conversas guardadas.') + ' Toque para abrir, ou no × para apagar.');
+  for(const c of lista){
+    const d = document.createElement('div');
+    d.className = 'arq';
+    d.innerHTML = '<span class="t"><span class="n"></span></span>' +
+                  '<span class="s"></span><button class="x" aria-label="Apagar">×</button>';
+    d.querySelector('.n').textContent = c.titulo || 'Conversa';
+    d.querySelector('.s').textContent = quandoFoi(c.quando) + ' · ' + ((c.msgs || []).length);
+    d.onclick = () => abrirConversa(c.id);
+    d.querySelector('.x').onclick = e => { e.stopPropagation(); apagarConversa(c.id); };
+    alvo.appendChild(d);
+  }
+}
+
 /* ---------- nova conversa ---------- */
 function novaConversa(){
+  arquivar(MENSAGENS.slice());
+  MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
+  try{ localStorage.removeItem('conversa'); }catch(e){}
+  pintarVazio(); pintarHistorico(); abrirMenu(false);
+  log('conversa nova');
+}
+/* "Limpar a conversa" é outra coisa: quem pede para limpar quer que suma.
+   Guardar aqui seria desobedecer com boa intenção. */
+function limparConversa(){
   MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
   try{ localStorage.removeItem('conversa'); }catch(e){}
   pintarVazio(); abrirMenu(false);
-  log('conversa nova');
+  log('conversa apagada');
 }
 $('bt-novo').onclick = novaConversa;
 
 $('bt-enviar').onclick = enviar;
-$('bt-limpar').onclick = novaConversa;
+$('bt-limpar').onclick = limparConversa;
 $('bt-copiar').onclick = async () => {
   const t = $('info').textContent + '\n\n' + LINHAS.join('\n');
   $('bt-copiar').textContent = (await copiar2(t)) ? 'copiado' : 'não consegui copiar';
@@ -2352,6 +2470,7 @@ function iniciar(){
     }
   }
   if(!recuperarConversa()) pintarVazio();
+  pintarHistorico();
   ajustarAltura();
 }
 if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', iniciar);
