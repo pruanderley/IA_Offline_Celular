@@ -75,10 +75,24 @@ ok(refs(p3)[0] === '1 João 1:9', 'o da tabela vem primeiro', refs(p3).join(', '
 ok(p3.daTabela === 1, 'e o resultado diz quantos vieram dela', 'daTabela=' + p3.daTabela);
 ok(new Set(refs(p3)).size === 3, 'sem versiculo repetido entre tabela e busca');
 
-console.log('\n== 6. assunto fora da tabela cai na busca ==');
+console.log('\n== 6. assunto fora da tabela precisa de pedido explicito ==');
+/* Antes bastava a palavra. So que a busca casa letra com letra em 31.104
+   versiculos, entao quase toda frase casava com alguma coisa: "Bom dia"
+   devolvia Numeros 3:1 por causa de "dia", e "meu carro quebrou" devolvia
+   1 Reis 7:33. Um cumprimento virava exposicao de Numeros, porque o bloco
+   ainda mandava o modelo responder sobre aquele texto.
+   Agora a consulta exige prova de intencao: a palavra esta na tabela, ou
+   a pessoa pede a Biblia por escrito. Assunto fora da tabela e sem pedido
+   e conversa, e conversa nao leva versiculo. */
 const fora = cheia.consultar('colheita');
-ok(fora.versiculos.length === 1 && fora.daTabela === 0, 'busca normal, daTabela=0',
-   refs(fora).join(', '));
+ok(fora.tipo === 'fora-de-assunto' && fora.versiculos.length === 0,
+   'so a palavra, fora da tabela, nao dispara consulta', fora.tipo);
+const pedida = cheia.consultar('versiculo sobre colheita');
+ok(pedida.versiculos.length === 1 && pedida.daTabela === 0,
+   'com pedido explicito, cai na busca', refs(pedida).join(', '));
+const cumprimento = cheia.consultar('Bom dia');
+ok(cumprimento.versiculos.length === 0, 'cumprimento nao vira versiculo',
+   refs(cumprimento).join(', '));
 
 console.log('\n== 7. referencia errada nao derruba o aplicativo ==');
 const torta = carregar({

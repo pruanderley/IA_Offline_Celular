@@ -320,7 +320,27 @@
      O nome do livro aqui vai de uma a tres palavras, e quem decide se
      vale e o acharLivro, que so aceita nome conhecido: o regex sozinho
      aceitaria "meu pastor 23" como livro. */
-  const RE_REF_SOLTA = /((?:[123]\s*)?\p{L}+(?:\s+\p{L}+){0,2})(?:\s*\.\s*|\s+)(\d{1,3})(?:\s*[:.,]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?(?![\p{L}\p{N}])/giu;
+  /* NO MEIO DO TEXTO, O VERSICULO E OBRIGATORIO
+
+     Quando a mensagem inteira e a referencia, "Sl 23" basta -- nao ha o
+     que confundir. No meio de uma frase, nome seguido de numero nao
+     prova nada, e metade dos livros da Biblia sao nomes de gente:
+
+       "o irmao Marcos 45 anos de igreja"  -> Marcos 45
+       "o Lucas 15 anos de batizado"       -> Lucas 15
+       "o Daniel 7 filhos"                 -> Daniel 7
+       "li o salmo 23 vezes esta semana"   -> Salmos 23
+
+     Oito de nove frases assim viravam consulta. Daniel 7 e Lucas 15 sao
+     capitulos reais: entravam inteiros no prompt e a IA respondia sobre
+     outra coisa. Num consultor pastoral, onde se fala de gente pelo nome
+     o tempo todo, isso dispara toda hora.
+
+     Exigir o separador de versiculo resolve os nove casos. O preco e
+     honesto e pequeno: "leia Salmos 23 para mim" deixa de ser
+     reconhecido. Capitulo inteiro passa a pedir que a mensagem seja so a
+     referencia -- "Salmos 23" sozinho continua trazendo o capitulo. */
+  const RE_REF_SOLTA = /((?:[123]\s*)?\p{L}+(?:\s+\p{L}+){0,2})(?:\s*\.\s*|\s+)(\d{1,3})\s*[:.,]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?(?![\p{L}\p{N}])/giu;
 
   function refSolta(texto){
     const s = String(texto || '');
@@ -591,11 +611,47 @@
     return ruins;
   }
 
+  /* QUANDO CONSULTAR, E QUANDO FICAR QUIETO
+
+     Com a consulta ligada, toda mensagem virava busca bíblica. "Bom dia"
+     devolvia Números 3:1, porque o versículo contém "dia". "Meu carro
+     quebrou" devolvia 1 Reis 7:33, por causa de "quebrou".
+
+     E não era só o ridículo do versículo solto: o bloco ainda mandava o
+     modelo responder *sobre aquele texto*. Um cumprimento virava uma
+     exposição de Números.
+
+     A busca por palavra não tem como saber se a pessoa quer Escritura --
+     ela casa letra com letra, e a Bíblia tem 31.104 versículos, então
+     quase toda frase casa com alguma coisa. Por isso a decisão não pode
+     ficar com ela. A consulta agora exige prova de intenção:
+
+       - a mensagem é uma referência; ou
+       - uma das palavras está na tabela de assuntos, que o pastor
+         escreveu justamente para dizer "isto é assunto bíblico"; ou
+       - há pedido explícito: bíblia, versículo, escritura, passagem.
+
+     Fora disso, conversa é conversa, e o modelo responde sozinho. */
+  const PEDE_BIBLIA = new RegExp('(^|[^\\p{L}])(' + [
+    'biblia','biblico','biblica','escritura','escrituras','versiculo','versiculos',
+    'passagem','evangelho','salmo','salmos','proverbio','proverbios',
+    'palavra de deus','texto sagrado','nas escrituras'
+  ].join('|') + ')([^\\p{L}]|$)', 'u');
+
+  function querBiblia(pergunta){
+    const plano = achatar(pergunta);
+    if(PEDE_BIBLIA.test(plano)) return true;
+    const mapa = mapaAssuntos();
+    if(!mapa.size) return false;
+    return termosDe(semOPedido(pergunta)).some(t => mapa.has(t));
+  }
+
   function consultar(pergunta, quantos){
     if(!dados()) return { tipo: 'sem-dados', versiculos: [] };
     const r = referencia(pergunta);
     if(r) return r;   // inclui o fora-de-faixa: pediu referência, recebe
                       // resposta sobre a referência, não uma busca solta.
+    if(!querBiblia(pergunta)) return { tipo: 'fora-de-assunto', versiculos: [] };
     const n = quantos || quantosPedidos(pergunta);
     const achados = porAssunto(pergunta, n);
     const daTabela = achados.length;
@@ -647,6 +703,7 @@
       return { livros: b.length, capitulos: c, versiculos: v };
     },
     conferirApelidos: conferirApelidos,
+    querBiblia: querBiblia,
     referencia: referencia,
     procurar: procurar,
     consultar: consultar,
