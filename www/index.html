@@ -1093,7 +1093,16 @@ function reindexar(){
 /* A conversa sobrevive a fechar o app: perder o fio por trocar de tela e
    irritante, e guardar texto no aparelho nao custa nada. */
 function guardarConversa(){
-  try{ localStorage.setItem('conversa', JSON.stringify(MENSAGENS.slice(-40))); }catch(e){}
+  /* O bloco fica de fora do que se guarda: ele vale para a pergunta que
+     estava sendo respondida, e guardar quarenta deles encheria o
+     localStorage de versiculos que a proxima sessao nao vai usar. */
+  try{
+    const limpo = MENSAGENS.slice(-40).map(m => {
+      if(!m.bloco) return m;
+      const c = Object.assign({}, m); delete c.bloco; return c;
+    });
+    localStorage.setItem('conversa', JSON.stringify(limpo));
+  }catch(e){}
 }
 /* Desenhar saiu de dentro de recuperarConversa porque agora tem dois donos:
    a conversa que sobreviveu ao fechar o app, e qualquer uma tirada do
@@ -1164,7 +1173,12 @@ function janelaDeMensagens(){
   const reserva = Number($('limite').value) + 400;   // resposta + molde + sistema
   const cabe = Math.max(512, Number($('ctx').value) - reserva) * 3;
   if(CORTE > uteis.length) CORTE = 0;
-  const soma = de => uteis.slice(de).reduce((t,m) => t + m.content.length, 0);
+  /* O bloco de versiculos saiu do content, mas ainda vai para o modelo
+     na ultima mensagem: se a conta nao o somar, um capitulo longo estoura
+     o contexto sem aviso. Ele so pesa na ultima, que e onde e colado. */
+  const soma = de => uteis.slice(de).reduce(
+    (t, m, i, arr) => t + m.content.length +
+                      ((i === arr.length - 1 && m.bloco) ? m.bloco.length : 0), 0);
   let tamanho = soma(CORTE);
   while(tamanho > cabe && CORTE < uteis.length - 1){
     CORTE = Math.min(CORTE + Math.max(1, Math.ceil((uteis.length - CORTE) / 2)),
@@ -1211,14 +1225,26 @@ async function enviar(){
      sistema, que fica no começo do prompt e é justamente a parte que o
      cache de atenção reaproveita: mexer ali a cada mensagem jogaria
      fora o cache da conversa inteira. */
-  let achadoBiblico = null;
+  /* O BLOCO DE VERSICULOS VALE PARA ESTA PERGUNTA, NAO PARA SEMPRE
+
+     Ele ia dentro do content da mensagem, e o content e o que fica no
+     historico. Na quarta pergunta do modo biblia o modelo estava vendo
+     quatro blocos -- quatro listas de versiculos e quatro vezes a ordem
+     de "nao repita, no maximo tres frases". Um modelo de 3B diante de
+     doze versiculos recita os doze, e foi esse o disparate: ele nao
+     piora por pergunta, piora por conversa.
+
+     Agora o bloco anda junto da mensagem, fora do content, e so e
+     colado na hora de montar o pedido -- na ultima pergunta, que e a
+     que esta sendo respondida. O historico guarda o que o usuario
+     escreveu, e nada mais. */
+  let achadoBiblico = null, blocoBiblico = '';
   if(USAR_BIBLIA && window.Biblia && window.Biblia.pronta()){
     achadoBiblico = window.Biblia.consultar(texto);
-    const bloco = window.Biblia.blocoParaModelo(achadoBiblico);
-    if(bloco) texto = bloco + '\n\nPergunta: ' + texto;
+    blocoBiblico = window.Biblia.blocoParaModelo(achadoBiblico);
   }
 
-  MENSAGENS.push({ role:'user', content:texto, mostrar });
+  MENSAGENS.push({ role:'user', content:texto, mostrar, bloco: blocoBiblico });
   bolha('user', mostrar); reindexar();
   if(achadoBiblico && (achadoBiblico.versiculos.length || achadoBiblico.tipo === 'fora-de-faixa')){
     // content vazio de proposito: janelaDeMensagens filtra por content, e
@@ -1247,7 +1273,7 @@ async function enviar(){
      ((achadoBiblico.tipo === 'referencia' && achadoBiblico.inteira) ||
        achadoBiblico.tipo === 'fora-de-faixa')){
     MENSAGENS.pop();                       // a marca dos versículos
-    const doUsuario = MENSAGENS.pop();     // a pergunta, com o bloco dentro
+    const doUsuario = MENSAGENS.pop();     // a pergunta
     // Sem o bloco: o modelo não respondeu, então o texto dele não precisa
     // ocupar o contexto das próximas perguntas.
     MENSAGENS.push({ role:'user', content:mostrar, mostrar: mostrar });
@@ -1326,7 +1352,17 @@ async function enviar(){
     const r = await LLAMA.chat({
       contextId: CTXID,
       system: ($('sistema').value || SISTEMA_PADRAO),
-      messages: janelaDeMensagens().map(m => ({ role:m.role, content:m.content })),
+      /* O bloco so entra na ultima mensagem: e a pergunta que o modelo
+         esta respondendo agora. As anteriores vao como foram escritas. */
+      messages: (() => {
+        const j = janelaDeMensagens();
+        return j.map((m, i) => ({
+          role: m.role,
+          content: (i === j.length - 1 && m.bloco)
+                   ? m.bloco + '\n\nPergunta: ' + m.content
+                   : m.content
+        }));
+      })(),
       params: Object.assign({
         /* Com o cartão na tela, a resposta pedida é um comentário de até
            três frases. Sem teto, o modelo enche: foram 84 tokens e 47
