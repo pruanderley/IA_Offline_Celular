@@ -166,15 +166,51 @@ textarea#sistema{ width:100%; min-height:72px; resize:vertical; padding:12px 14p
   border-radius:20px 20px 0 0; display:flex; flex-direction:column;
   transform:translateY(100%); transition:transform .28s cubic-bezier(.2,.8,.2,1); }
 .folha.aberto{ transform:translateY(0); }
+/* A gaveta das conversas entra pela esquerda, que e de onde se espera o
+   historico. Largura limitada: num celular deitado, uma gaveta de tela
+   inteira esconde a conversa em vez de dar acesso a ela. */
+.folha.lateral{ top:0; bottom:0; left:0; right:auto; width:min(86vw, 390px);
+  border-top:none; border-right:1px solid var(--borda);
+  border-radius:0 20px 20px 0; transform:translateX(-102%); }
+.folha.lateral.aberto{ transform:translateX(0); }
+/* A marca saiu do cabecalho: ali ela disputava espaco com o nome do modelo,
+   que e longo e ja vinha cortado. Aqui ela tem lugar e nao atrapalha nada. */
+.folha.lateral .selo{ flex:none; width:30px; height:30px; }
+.folha.lateral .selo svg{ width:18px; height:18px; }
+.pagina[hidden]{ display:none; }
+/* As linhas da raiz dos Ajustes. O valor a direita e o que faz a lista
+   valer a pena: diz o estado sem obrigar a entrar para conferir. */
+.linha-menu{ display:flex; align-items:center; gap:12px; width:100%; text-align:left;
+  padding:16px; border-radius:16px; border:1px solid var(--borda); background:var(--carta);
+  color:var(--letra); font:inherit; font-size:.95rem; cursor:pointer; }
+.linha-menu:active{ border-color:var(--realce); }
+.linha-menu .lm-n{ flex:1; min-width:0; }
+.linha-menu .lm-v{ flex:none; max-width:45%; overflow:hidden; text-overflow:ellipsis;
+  white-space:nowrap; font-size:.8rem; color:var(--fraco); }
+.linha-menu .lm-s{ flex:none; color:var(--fraco); font-size:1.1rem; line-height:1; }
+.linha-menu .lm-i{ flex:none; color:var(--realce); font-size:1rem; line-height:1; }
+/* A lista da gaveta respira menos que a dos Ajustes: sao muitas linhas, e
+   cada uma e so um titulo. */
+#historico .arq{ margin-top:0; }
+#historico{ display:grid; gap:8px; }
+#ajustes-raiz{ display:grid; gap:10px; }
+/* display:grid numa regra de folha de estilo ganha do atributo hidden, que
+   so vale pela folha do navegador. Sem esta linha a lista continuava na tela
+   por cima da pagina aberta. */
+#ajustes-raiz[hidden]{ display:none; }
 .folha-topo{ flex:none; display:flex; align-items:center; gap:12px; padding:14px 16px 12px;
   border-bottom:1px solid var(--borda); }
 .folha-topo b{ flex:1; font-size:1rem; }
 .folha-corpo{ flex:1; overflow-y:auto; overscroll-behavior:contain;
-  padding:16px 16px max(env(safe-area-inset-bottom), 24px); display:grid; gap:14px; }
+  padding:16px 16px max(env(safe-area-inset-bottom), 24px); display:grid; gap:14px;
+  /* Sem isto o grid reparte a altura entre as linhas: com pouco conteudo, um
+     botao sozinho virava um bloco de 200px e a lista ia parar no rodape. */
+  align-content:start; }
 
 .carta{ background:var(--carta); border:1px solid var(--borda); border-radius:16px; padding:16px;
   scroll-margin-top:20px; }
 .carta.destaque{ border-color:var(--realce); }
+.titulo[hidden]{ display:none; }
 .titulo{ font-size:.7rem; letter-spacing:.14em; color:var(--fraco);
   font-family:ui-monospace,monospace; margin:0 0 12px; }
 label{ display:block; font-size:.84rem; color:var(--fraco); margin:12px 0 6px; }
@@ -243,16 +279,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 <body>
 
 <header class="barra">
-  <div class="selo" aria-hidden="true">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
-         stroke-linecap="round" stroke-linejoin="round">
-      <rect x="5.5" y="5.5" width="13" height="13" rx="3.6"/>
-      <path d="M9.4 2.6v2.9M12 2.6v2.9M14.6 2.6v2.9M9.4 18.5v2.9M12 18.5v2.9M14.6 18.5v2.9
-               M2.6 9.4h2.9M2.6 12h2.9M2.6 14.6h2.9M18.5 9.4h2.9M18.5 12h2.9M18.5 14.6h2.9"/>
-      <path d="M9 9.6h6a1.2 1.2 0 0 1 1.2 1.2v2.1A1.2 1.2 0 0 1 15 14.1h-3.6l-1.9 1.6v-1.6H9
-               a1.2 1.2 0 0 1-1.2-1.2v-2.1A1.2 1.2 0 0 1 9 9.6z" fill="currentColor" stroke="none"/>
-    </svg>
-  </div>
+  <button class="icone" id="bt-conversas" aria-label="Conversas">☰</button>
   <div class="marca">
     <b id="nome-modelo">IA Off Celular</b>
     <span><i class="pt" id="pt-estado"></i><span id="tx-estado">nenhum modelo carregado</span></span>
@@ -277,11 +304,20 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
 <div class="veu" id="veu"></div>
 <section class="folha" id="menu" role="dialog" aria-label="Ajustes">
   <div class="folha-topo">
-    <b>Ajustes</b>
+    <button class="icone" id="bt-voltar" aria-label="Voltar" hidden>‹</button>
+    <b id="titulo-folha">Ajustes</b>
     <button class="icone" id="bt-fechar" aria-label="Fechar">✕</button>
   </div>
   <div class="folha-corpo">
+    <div id="ajustes-raiz">
+      <button class="linha-menu" data-pagina="pag-modelo"><span class="lm-n">Modelo</span><span class="lm-v" id="v-modelo"></span><span class="lm-s">›</span></button>
+      <button class="linha-menu" data-pagina="pag-biblioteca"><span class="lm-n">Modelos</span><span class="lm-v" id="v-biblioteca"></span><span class="lm-s">›</span></button>
+      <button class="linha-menu" data-pagina="pag-conversa"><span class="lm-n">Comportamento da IA</span><span class="lm-s">›</span></button>
+      <button class="linha-menu" data-pagina="pag-aparencia"><span class="lm-n">Aparência</span><span class="lm-v" id="v-aparencia"></span><span class="lm-s">›</span></button>
+      <button class="linha-menu" data-pagina="pag-diag"><span class="lm-n">Diagnóstico</span><span class="lm-s">›</span></button>
+    </div>
 
+    <div class="pagina" id="pag-modelo" data-titulo="Modelo" hidden>
     <section class="carta" id="cartao-modelo">
       <p class="titulo">MODELO</p>
       <div id="estado-modelo" class="nota">Nenhum modelo carregado.</div>
@@ -301,6 +337,22 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <pre id="info">—</pre>
     </section>
 
+    <section class="carta" id="cartao-visao">
+      <p class="titulo">VISÃO</p>
+      <div id="estado-visao" class="nota">Desligada — o app só lê texto.</div>
+      <p class="nota">Para a IA enxergar imagem não basta o modelo: ele precisa ser
+        um modelo de visão e vir acompanhado do <b>projetor</b>, um segundo arquivo
+        cujo nome começa com <code>mmproj</code>. Os dois ficam no mesmo repositório
+        do Hugging Face.</p>
+      <div class="dupla espaco">
+        <button class="acao" id="bt-visao">Escolher o projetor</button>
+        <button class="suave" id="bt-sem-visao" disabled>Desligar</button>
+      </div>
+      <p class="nota" id="av-visao"></p>
+    </section>
+    </div>
+
+    <div class="pagina" id="pag-biblioteca" data-titulo="Modelos" hidden>
     <section class="carta" id="cartao-locais">
       <p class="titulo">JÁ NO APARELHO</p>
       <p class="nota">Toque num modelo para carregá-lo na hora.</p>
@@ -340,13 +392,9 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <div class="chips" id="destinos"></div>
       <p class="nota" id="nota-destino"></p>
     </section>
+    </div>
 
-    <section class="carta">
-      <p class="titulo">HISTÓRICO</p>
-      <p class="nota" id="aviso-historico"></p>
-      <div id="historico"></div>
-    </section>
-
+    <div class="pagina" id="pag-conversa" data-titulo="Comportamento da IA" hidden>
     <section class="carta">
       <p class="titulo">CONVERSA</p>
       <label for="sistema">Como a IA deve se comportar</label>
@@ -365,28 +413,18 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       </select>
       <p class="nota">A resposta termina sozinha quando o modelo conclui; este é só o teto.</p>
     </section>
+    </div>
 
-    <section class="carta" id="cartao-visao">
-      <p class="titulo">VISÃO</p>
-      <div id="estado-visao" class="nota">Desligada — o app só lê texto.</div>
-      <p class="nota">Para a IA enxergar imagem não basta o modelo: ele precisa ser
-        um modelo de visão e vir acompanhado do <b>projetor</b>, um segundo arquivo
-        cujo nome começa com <code>mmproj</code>. Os dois ficam no mesmo repositório
-        do Hugging Face.</p>
-      <div class="dupla espaco">
-        <button class="acao" id="bt-visao">Escolher o projetor</button>
-        <button class="suave" id="bt-sem-visao" disabled>Desligar</button>
-      </div>
-      <p class="nota" id="av-visao"></p>
-    </section>
-
+    <div class="pagina" id="pag-aparencia" data-titulo="Aparência" hidden>
     <section class="carta">
       <p class="titulo">APARÊNCIA</p>
       <label>Cores</label><div class="cores" id="temas"></div>
       <label>Tamanho do texto</label><div class="chips" id="corpos"></div>
       <label>Letra</label><div class="chips" id="familias"></div>
     </section>
+    </div>
 
+    <div class="pagina" id="pag-diag" data-titulo="Diagnóstico" hidden>
     <section class="carta">
       <p class="titulo">DIAGNÓSTICO</p>
       <button class="suave" id="bt-rede">Testar a rede</button>
@@ -396,7 +434,31 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <pre id="log" style="max-height:200px; overflow:auto">—</pre>
       <button class="suave espaco" id="bt-copiar">Copiar registro</button>
     </section>
+    </div>
 
+  </div>
+</section>
+
+<section class="folha lateral" id="conversas" role="dialog" aria-label="Conversas">
+  <div class="folha-topo">
+  <div class="selo" aria-hidden="true">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"
+         stroke-linecap="round" stroke-linejoin="round">
+      <rect x="5.5" y="5.5" width="13" height="13" rx="3.6"/>
+      <path d="M9.4 2.6v2.9M12 2.6v2.9M14.6 2.6v2.9M9.4 18.5v2.9M12 18.5v2.9M14.6 18.5v2.9
+               M2.6 9.4h2.9M2.6 12h2.9M2.6 14.6h2.9M18.5 9.4h2.9M18.5 12h2.9M18.5 14.6h2.9"/>
+      <path d="M9 9.6h6a1.2 1.2 0 0 1 1.2 1.2v2.1A1.2 1.2 0 0 1 15 14.1h-3.6l-1.9 1.6v-1.6H9
+               a1.2 1.2 0 0 1-1.2-1.2v-2.1A1.2 1.2 0 0 1 9 9.6z" fill="currentColor" stroke="none"/>
+    </svg>
+  </div>
+    <b>Conversas</b>
+    <button class="icone" id="bt-fechar-conversas" aria-label="Fechar">✕</button>
+  </div>
+  <div class="folha-corpo">
+    <button class="linha-menu" id="bt-nova-conversa">
+      <span class="lm-i">✛</span><span class="lm-n">Nova conversa</span></button>
+    <p class="nota" id="aviso-historico"></p>
+      <div id="historico"></div>
   </div>
 </section>
 
@@ -546,10 +608,74 @@ function pintarOpcoes(){
   };
   faz('corpos',CORPOS,'corpo','corpo'); faz('familias',FAMILIAS,'familia','familia');
 }
-function abrirMenu(a){ $('menu').classList.toggle('aberto',a); $('veu').classList.toggle('aberto',a); }
+/* ---------- navegacao das folhas ----------
+   Duas folhas dividem o mesmo veu: os Ajustes, que sobem por baixo, e as
+   Conversas, que entram pela esquerda. Nunca as duas ao mesmo tempo, entao
+   quem abre uma fecha a outra. */
+function abrirMenu(a){
+  if(a) abrirConversas(false); else voltarRaiz();
+  $('menu').classList.toggle('aberto', a);
+  $('veu').classList.toggle('aberto', a || $('conversas').classList.contains('aberto'));
+}
+function abrirConversas(a){
+  if(a){ $('menu').classList.remove('aberto'); pintarHistorico(); }
+  $('conversas').classList.toggle('aberto', a);
+  $('veu').classList.toggle('aberto', a || $('menu').classList.contains('aberto'));
+}
+/* Os Ajustes deixaram de ser nove cartoes numa rolagem so. Agora a folha
+   abre numa lista curta, e cada entrada abre a sua pagina -- com o titulo
+   trocando no topo e a seta de voltar aparecendo, que e como o Android
+   inteiro se comporta. Sem isto, achar o historico exigia rolar ate o
+   quinto cartao, e era exatamente o que estava acontecendo. */
+function abrirPagina(pid){
+  for(const d of document.querySelectorAll('.pagina')) d.hidden = (d.id !== pid);
+  const alvo = $(pid);
+  $('ajustes-raiz').hidden = true;
+  $('bt-voltar').hidden = false;
+  $('titulo-folha').textContent = (alvo && alvo.dataset.titulo) || 'Ajustes';
+  $('menu').querySelector('.folha-corpo').scrollTop = 0;
+}
+function voltarRaiz(){
+  for(const d of document.querySelectorAll('.pagina')) d.hidden = true;
+  $('ajustes-raiz').hidden = false;
+  $('bt-voltar').hidden = true;
+  $('titulo-folha').textContent = 'Ajustes';
+  pintarRaiz();
+  $('menu').querySelector('.folha-corpo').scrollTop = 0;
+}
+/* O valor de cada linha sai de onde o dado ja mora, para nunca divergir do
+   que a propria pagina mostra. */
+function pintarRaiz(){
+  const nm = $('nome-modelo').textContent.trim();
+  $('v-modelo').textContent = (CTXID !== null && nm && nm !== 'IA Off Celular')
+                              ? nm : 'nenhum carregado';
+  const n = $('locais') ? $('locais').querySelectorAll('.arq').length : 0;
+  $('v-biblioteca').textContent = n ? (n + ' no aparelho') : '';
+  const t = document.querySelector('#temas .cor[aria-pressed="true"]');
+  $('v-aparencia').textContent = (t && t.title) || '';
+}
+for(const b of document.querySelectorAll('.linha-menu')){
+  if(b.dataset.pagina) b.onclick = () => abrirPagina(b.dataset.pagina);
+}
+/* O titulo ja esta no alto da folha. Repeti-lo dentro do cartao e ruido:
+   some quando diz a mesma coisa que a pagina, ou quando a pagina tem um
+   cartao so e nao ha o que distinguir. Numa pagina com varios cartoes --
+   "Modelos" tem tres -- cada titulo continua sendo a unica forma de saber
+   onde um termina e o outro comeca. */
+for(const pag of document.querySelectorAll('.pagina')){
+  const cartoes = pag.querySelectorAll('.carta');
+  const primeiro = cartoes[0] && cartoes[0].querySelector('.titulo');
+  if(!primeiro) continue;
+  const igual = primeiro.textContent.trim().toLowerCase() ===
+                String(pag.dataset.titulo || '').trim().toLowerCase();
+  if(igual || cartoes.length === 1) primeiro.hidden = true;
+}
 $('bt-menu').onclick=()=>abrirMenu(true);
 $('bt-fechar').onclick=()=>abrirMenu(false);
-$('veu').onclick=()=>abrirMenu(false);
+$('bt-voltar').onclick=voltarRaiz;
+$('bt-conversas').onclick=()=>abrirConversas(true);
+$('bt-fechar-conversas').onclick=()=>abrirConversas(false);
+$('veu').onclick=()=>{ abrirMenu(false); abrirConversas(false); };
 
 const SUGESTOES=[
   ['bartowski/Llama-3.2-1B-Instruct-GGUF','Llama 1B'],
@@ -1471,7 +1597,7 @@ function abrirConversa(id){
   MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
   desenharMensagens(alvo.msgs || []);
   guardarConversa();
-  pintarHistorico(); abrirMenu(false);
+  pintarHistorico(); abrirConversas(false);
   log('conversa aberta do histórico');
 }
 function pintarHistorico(){
@@ -1503,7 +1629,8 @@ function novaConversa(){
   arquivar(MENSAGENS.slice());
   MENSAGENS.length = 0; CORTE = 0; tirarAnexo();
   try{ localStorage.removeItem('conversa'); }catch(e){}
-  pintarVazio(); pintarHistorico(); abrirMenu(false);
+  pintarVazio(); pintarHistorico();
+  abrirMenu(false); abrirConversas(false);
   log('conversa nova');
 }
 /* "Limpar a conversa" é outra coisa: quem pede para limpar quer que suma.
@@ -1515,6 +1642,7 @@ function limparConversa(){
   log('conversa apagada');
 }
 $('bt-novo').onclick = novaConversa;
+$('bt-nova-conversa').onclick = novaConversa;
 
 $('bt-enviar').onclick = enviar;
 $('bt-limpar').onclick = limparConversa;
@@ -1668,8 +1796,15 @@ function marcar(el){
   for(const o of document.querySelectorAll('.arq.escolhido')) o.classList.remove('escolhido');
   if(el) el.classList.add('escolhido');
 }
+/* Saltar para um cartao (o de baixar, o do modelo) continua valendo, mas os
+   cartoes passaram a morar dentro de paginas que comecam fechadas. Rolar ate
+   um elemento escondido nao mostra nada, entao a pagina dele abre primeiro.
+   Sem isto, "baixou, agora carregue" levava a uma tela em branco. */
 function irPara(id){
   const c = $(id);
+  if(!c) return;
+  const pag = c.closest('.pagina');
+  if(pag && pag.hidden) abrirPagina(pag.id);
   c.scrollIntoView({ block:'center', behavior:'smooth' });
   c.classList.add('destaque');
   setTimeout(()=>c.classList.remove('destaque'), 2200);
