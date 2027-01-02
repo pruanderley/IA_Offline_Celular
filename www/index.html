@@ -399,6 +399,15 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <p class="titulo">CONVERSA</p>
       <label for="sistema">Como a IA deve se comportar</label>
       <textarea id="sistema"></textarea>
+      <label class="marcar">
+        <input type="checkbox" id="cortar" checked>
+        <span>Cortar despedidas</span>
+      </label>
+      <p class="nota">A IA costuma terminar com "estou aqui para ajudar" e
+        parecidos. Num aparelho isso custa tempo de verdade: são uns 30
+        tokens para não dizer nada. Ligado, a resposta para na hora em que uma
+        dessas frases começa. Desligue se estiver escrevendo cartas ou avisos,
+        onde uma despedida pode ser o que você quer.</p>
       <label for="criatividade">Criatividade</label>
       <select id="criatividade">
         <option value="0.2">Baixa — respostas mais firmes</option>
@@ -563,6 +572,29 @@ const SISTEMAS_ANTIGOS = [
 /* Sem isto o modelo ia ate o teto de tokens em TODA resposta: oito palavras
    custavam o mesmo que uma pagina. Cada familia marca o fim do turno de um
    jeito; listar todas e mais barato do que acertar a do modelo da vez. */
+/* AS DESPEDIDAS, E POR QUE ELAS SAO CORTADAS POR FORA DO MODELO
+
+   O texto de sistema ja proibe cada uma destas formulas. Um modelo de 3B
+   ignora: instrucao negativa e o que modelo pequeno erra mais, e "não se
+   despeça" ainda poe a despedida no contexto. Medido no aparelho, um
+   "Obrigado" rendia 44 tokens dos quais dois eram uteis.
+
+   Entao a parada e mecanica. O jni.cpp compara o texto gerado com estas
+   frases e para na hora em que uma aparece -- o que veio antes fica.
+
+   O criterio para entrar nesta lista e estreito de proposito: a frase tem
+   que ser fecho, e so fecho. "Sinta-se à vontade" ficou de fora por isso;
+   ela cabe numa carta, num convite, num aviso de reuniao, e cortar ali
+   estragaria um texto legitimo. Na duvida, nao entra -- perder dez tokens
+   de cortesia custa menos que truncar uma resposta que a pessoa queria. */
+const CORTESIAS = [
+  'Estou aqui para ajudar', 'Estou sempre aqui', 'Estou à disposição',
+  'Fico à disposição', 'Espero ter ajudado', 'Espero que isso ajude',
+  'Se precisar de mais alguma', 'Se precisar de mais ajuda',
+  'Se tiver mais alguma dúvida', 'Se tiver mais perguntas',
+  'Posso ajudar com mais alguma', 'Precisa de mais alguma',
+  'Há mais alguma coisa', 'Qualquer dúvida, é só'
+];
 const PARADAS = ['<end_of_turn>','<|im_end|>','<|eot_id|>','<|end|>','</s>',
                  '<|endoftext|>','<start_of_turn>','\nUsuário:','\nUser:'];
 let NOME_CARREGADO = '', MODO_CTX = '';
@@ -1218,7 +1250,11 @@ async function enviar(){
       messages: janelaDeMensagens().map(m => ({ role:m.role, content:m.content })),
       params: Object.assign({
         n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
-        stop: PARADAS, emit_partial_completion: true
+        stop: PARADAS, emit_partial_completion: true,
+        /* Uma frase por linha. O lado nativo le um texto so porque ler uma
+           List<String> pelo JNI custa cinco chamadas e uma conferencia de
+           excecao em cada passo, sem ganho nenhum. */
+        stop_texto: $('cortar').checked ? CORTESIAS.join('\n') : ''
       }, imagens.length ? { media_paths: imagens } : {})
     });
     if(CANCELADO){ if(ouvinte){ try{ await ouvinte.remove(); }catch(e){} } return; }
@@ -1232,9 +1268,14 @@ async function enviar(){
     const depois = primeiroToken ? (Date.now() - primeiroToken)/1000 : seg;
     const porSeg = (toks > 1 && depois > 0) ? (toks - 1)/depois
                  : (tm.predicted_per_second || (toks && seg ? toks/seg : 0));
+    /* "depois" so faz sentido quando houve uma primeira palavra marcada. No
+       Android o plugin nao emite token nenhum enquanto gera, entao
+       primeiroToken fica nulo e o numero e a media do tempo inteiro. Chamar
+       isso de "depois" era dizer uma coisa pela outra. */
     encerrar(txt, (antes ? antes.toFixed(1) + 's até a 1ª palavra · ' : '') +
-      (porSeg ? porSeg.toFixed(1) + ' tok/s depois · ' : '') +
+      (porSeg ? porSeg.toFixed(1) + ' tok/s' + (antes ? ' depois' : '') + ' · ' : '') +
       toks + ' tokens · ' + seg.toFixed(1) + 's');
+    if(r && r.stopped_word) log('cortou a despedida em: ' + r.stopped_word);
     log('prompt ' + (r.tokens_evaluated || '?') + ' tokens · ' +
         antes.toFixed(1) + 's até a 1ª palavra · ' +
         toks + ' gerados em ' + depois.toFixed(1) + 's (' + porSeg.toFixed(1) + ' tok/s)');
@@ -2550,6 +2591,8 @@ function iniciar(){
                    ? SISTEMA_PADRAO : sisGuardado;
   if(sisAtual !== sisGuardado) guardar('sistema', sisAtual);
   $('sistema').value = sisAtual;
+  $('cortar').checked = ler('cortar', '1') !== '0';
+  $('cortar').onchange = () => guardar('cortar', $('cortar').checked ? '1' : '0');
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);
   $('criatividade').value = ler('criatividade','0.7');
   $('criatividade').onchange = () => guardar('criatividade', $('criatividade').value);

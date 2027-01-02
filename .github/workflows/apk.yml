@@ -117,6 +117,13 @@ jobs:
       - name: Corrigir a deteccao de fim de resposta
         run: python3 .github/corrigir-parada.py
 
+      # A lista 'stop' que o app sempre mandou nunca foi lida: na geracao o
+      # jni.cpp so extrai n_predict e temperature. Sem isto, cortar as
+      # despedidas depende de o modelo obedecer "nao se despeca" -- e um 3B
+      # nao obedece.
+      - name: Fazer as palavras de parada valerem
+        run: python3 .github/parar-na-cortesia.py
+
       # Sem um DownloadListener o WebView ignora links de arquivo. Com ele, o
       # DownloadManager do Android grava na pasta Downloads publica sem
       # permissao, com notificacao, e retoma quando a conexao cai.
