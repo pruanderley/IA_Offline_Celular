@@ -467,12 +467,18 @@
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .split(/\s+/)
       .filter(t => t && !VAZIAS.has(t));
-    const longas = palavras.filter(t => t.length >= 3);
-    /* "fe" tem duas letras e era jogada fora junto com "de" e "os":
-       digitar "fe" nao devolvia versiculo nenhum e o modelo respondia de
-       memoria, que e o pior dos mundos num aplicativo de Biblia. Se nada
-       sobrou com tres letras, vale o que a pessoa escreveu. */
-    return longas.length ? longas : palavras.filter(t => t.length >= 2);
+    /* "fe" tem duas letras. Descartar tudo abaixo de tres tirava "de" e
+       "os" do caminho, mas levava a fe junto -- e so nao se via quando a
+       palavra vinha sozinha, porque ai a regra de baixo a devolvia. Numa
+       frase inteira sempre ha palavra maior, entao "um resumo sobre a
+       palavra fe" perdia o "fe" e sobrava "palavra", que e outro assunto
+       da tabela: a resposta vinha sobre a Escritura.
+
+       Palavra curta que esta na tabela de assuntos nao e palavra de
+       ligacao -- e assunto que o pastor escreveu la. Essa fica. */
+    const mapa = mapaAssuntos();
+    const boas = palavras.filter(t => t.length >= 3 || mapa.has(t));
+    return boas.length ? boas : palavras.filter(t => t.length >= 2);
   }
 
   /* O texto ja vem achatado: so a-z e 0-9 sobram de letra. */
@@ -575,10 +581,49 @@
   /* Os versiculos que voce escolheu para o assunto, na ordem em que
      escreveu. Para quando a tabela nao cobre o assunto ou nao enche o
      numero pedido, a busca completa depois. */
+  /* PALAVRAS QUE APONTAM PARA O ASSUNTO EM VEZ DE SEREM O ASSUNTO
+
+     "a palavra fe" fala de fe. "palavra" esta ali so para dizer que se
+     trata da palavra fe -- mas "palavra" tambem e um assunto da tabela,
+     o da Palavra de Deus, e vinha antes na frase. Resultado: "a palavra
+     fe", "a palavra amor" e "a palavra perdao" devolviam todas 2
+     Timoteo 3:16, "Toda a Escritura e inspirada por Deus".
+
+     Elas so sao descartadas quando ha outro assunto na frase: quem
+     pergunta so sobre "a palavra" quer mesmo a Palavra. */
+  const META = new Set(['palavra','palavras','assunto','tema','topico',
+                        'significado','sentido','conceito','definicao',
+                        'estudo','resumo','explicacao','ideia']);
+
+  /* Em portugues "sobre" marca o assunto: "o que Jesus disse SOBRE
+     perdao" fala de perdao, e nao de Jesus -- e "jesus" vinha antes. */
+  const RE_SOBRE = /\b(?:sobre|a respeito de|acerca de|referente a)\b/;
+
+  /* Qual dos assuntos da frase e o assunto. Antes era o primeiro que
+     aparecia, que e so a ordem das palavras, nao o sentido delas. */
+  function ordenarAssuntos(limpo, candidatos){
+    let fila = candidatos;
+    const m = RE_SOBRE.exec(limpo);
+    if(m){
+      const depois = limpo.slice(m.index + m[0].length);
+      const apos = fila.filter(c => casa(depois, c));
+      if(apos.length) fila = apos;
+    }
+    const semMeta = fila.filter(c => !META.has(c));
+    if(semMeta.length) fila = semMeta;
+    /* O escolhido na frente; os outros continuam valendo para completar
+       o numero pedido, menos os meta, que nunca foram o assunto. */
+    const resto = candidatos.filter(c => c !== fila[0] && !META.has(c));
+    return [fila[0]].concat(resto);
+  }
+
   function porAssunto(pergunta, quantos){
     const mapa = mapaAssuntos();
     if(!mapa.size) return [];
-    const termos = termosDe(semOPedido(pergunta));
+    const limpo = semOPedido(pergunta);
+    const candidatos = termosDe(limpo).filter(t => mapa.has(t));
+    if(!candidatos.length) return [];
+    const termos = ordenarAssuntos(limpo, candidatos);
     const saida = [], vistos = new Set();
     for(let i = 0; i < termos.length && saida.length < quantos; i++){
       const refs = mapa.get(termos[i]);
