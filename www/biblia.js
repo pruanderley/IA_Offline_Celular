@@ -362,10 +362,30 @@
 
   function referencia(texto){
     const ix = montarIndice(); if(!ix) return null;
-    const m = RE_REF.exec(String(texto || '')) || refSolta(texto);
-    if(!m) return null;
-    const iLivro = acharLivro(m[1]);
-    if(iLivro < 0) return null;
+    /* RE_REF so casa quando a mensagem INTEIRA e a referencia, e essa
+       diferenca decide se vale chamar o modelo. "Joao 3:16" sozinho e
+       pedido de texto: o texto ja vai aparecer na tela, e nao ha o que
+       um modelo acrescentar esperando um minuto. "explique Joao 3:16" e
+       outra coisa -- ali a pergunta e o comentario, e o versiculo e so
+       a base dele. */
+    /* A expressao ancorada aceita nome de livro com espacos, entao em
+       "explique Joao 3:16" ela casa a mensagem inteira e entrega
+       "explique Joao" como nome. Isso nao resolve -- e a versao anterior
+       desistia ali, sem tentar o caminho do meio do texto, que acharia
+       "Joao" jogando a primeira palavra fora. O resultado era mudo:
+       "explique Joao 3:16" simplesmente nao consultava nada.
+
+       Casar nao basta; tem que resolver. Se o nome da ancorada nao e um
+       livro, a busca no meio do texto ainda tem chance. */
+    let m = RE_REF.exec(String(texto || ''));
+    let iLivro = m ? acharLivro(m[1]) : -1;
+    let inteira = iLivro >= 0;
+    if(iLivro < 0){
+      m = refSolta(texto);
+      if(!m) return null;
+      iLivro = acharLivro(m[1]);
+      if(iLivro < 0) return null;
+    }
     const livro = ix.livros[iLivro];
     const cap = parseInt(m[2], 10);
     /* Livro certo, capítulo que não existe. Devolver null jogaria a
@@ -398,6 +418,7 @@
     }
     return {
       tipo: 'referencia',
+      inteira: inteira,
       ref: livro.name + ' ' + cap + (m[3] ? ':' + de + (ate > de ? '-' + ate : '') : ''),
       cortado: cortado,
       versiculos: versiculos
@@ -675,22 +696,35 @@
   function blocoParaModelo(consulta){
     if(!consulta || !consulta.versiculos.length) return '';
     const linhas = consulta.versiculos.map(v => citar(v) + ' — ' + v.texto);
-    /* Quem pediu uma referência quer aquele texto, e nada mais. */
+    /* O VERSICULO JA ESTA NA TELA, E ISSO MUDA O PEDIDO
+
+       O cartao aparece antes de o modelo comecar, com referencia e texto
+       exato. Mandar o modelo "responder com o versiculo" fazia ele
+       reimprimir o que o usuario ja estava lendo -- 43 tokens e 50
+       segundos para repetir 1 Joao 1:9 palavra por palavra.
+
+       O versiculo nao e a resposta do modelo: e a base dela. Ele precisa
+       saber onde o texto esta para comentar, nao para recitar. */
     if(consulta.tipo === 'referencia'){
-      return 'Texto bíblico pedido (João Ferreira de Almeida, Revista e Corrigida):\n\n' +
-        linhas.join('\n') +
-        '\n\nResponda sobre este texto. Não traga outros versículos de memória.';
+      return 'Texto bíblico que já está na tela do usuário (Almeida Revista e ' +
+        'Corrigida):\n\n' + linhas.join('\n') +
+        '\n\nExplique este texto com suas próprias palavras, em poucas frases. ' +
+        'O usuário já está lendo o versículo: não o copie de volta. Cite só a ' +
+        'referência quando precisar apontar para ele. Não traga outros ' +
+        'versículos de memória.';
     }
     /* "apenas estes versículos" queria dizer "nenhum outro", e o modelo
        entendia "recite os seis". Agora a lista é material de escolha, e
        o número está dito. */
     const um = linhas.length === 1;
-    return 'Versículos da Bíblia (João Ferreira de Almeida, Revista e Corrigida):\n\n' +
-      linhas.join('\n') +
-      (um
-        ? '\n\nResponda com este versículo, citando a referência.'
-        : '\n\nEscolha o mais adequado e responda com ele, citando a referência. Não liste a lista inteira.') +
-      ' Não acrescente outros versículos de memória. ' +
+    return 'Versículos da Bíblia já exibidos ao usuário (Almeida Revista e ' +
+      'Corrigida):\n\n' + linhas.join('\n') +
+      '\n\nResponda à pergunta com suas próprias palavras, apoiado ' +
+      (um ? 'neste texto' : 'nestes textos') + '. O usuário já está lendo ' +
+      (um ? 'o versículo' : 'os versículos') + ' na tela: não ' +
+      (um ? 'o copie' : 'os copie') + ' de volta. Cite só a referência, como ' +
+      '"1 João 1:9", ao apontar para ' + (um ? 'ele' : 'um deles') + '. ' +
+      'Não acrescente outros versículos de memória. ' +
       'Se não responderem à pergunta, diga isso.';
   }
 

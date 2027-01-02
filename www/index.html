@@ -1229,6 +1229,34 @@ async function enviar(){
   }
   $('entrada').value=''; ajustarAltura(); aoFim();
 
+  /* PEDIU O VERSÍCULO, JÁ RECEBEU O VERSÍCULO
+
+     Quando a mensagem inteira é a referência, o cartão é a resposta:
+     texto exato, referência, no primeiro segundo. Chamar o modelo depois
+     disso custava quase um minuto para ele reimprimir o que já estava na
+     tela -- foi o que aconteceu com 1 João 1:9, 43 tokens para repetir
+     palavra por palavra.
+
+     "explique João 3:16" é outra coisa: ali a pergunta é o comentário, o
+     versículo é a base, e o modelo tem trabalho a fazer. A diferença
+     está na marca `inteira`.
+
+     O mesmo vale para o fora-de-faixa: "Gênesis 1 vai até o versículo
+     31" é a resposta inteira, e não há o que acrescentar. */
+  if(achadoBiblico &&
+     ((achadoBiblico.tipo === 'referencia' && achadoBiblico.inteira) ||
+       achadoBiblico.tipo === 'fora-de-faixa')){
+    MENSAGENS.pop();                       // a marca dos versículos
+    const doUsuario = MENSAGENS.pop();     // a pergunta, com o bloco dentro
+    // Sem o bloco: o modelo não respondeu, então o texto dele não precisa
+    // ocupar o contexto das próximas perguntas.
+    MENSAGENS.push({ role:'user', content:mostrar, mostrar: mostrar });
+    MENSAGENS.push({ role:'versiculos', content:'', achado: achadoBiblico });
+    void doUsuario;
+    guardarConversa();
+    return;
+  }
+
   const resposta = bolha('assistant', '');
   const corpo = resposta.querySelector('.corpo');
   corpo.classList.add('cursor');
