@@ -708,10 +708,10 @@
     if(consulta.tipo === 'referencia'){
       return 'Texto bíblico que já está na tela do usuário (Almeida Revista e ' +
         'Corrigida):\n\n' + linhas.join('\n') +
-        '\n\nExplique este texto com suas próprias palavras, em poucas frases. ' +
-        'O usuário já está lendo o versículo: não o copie de volta. Cite só a ' +
-        'referência quando precisar apontar para ele. Não traga outros ' +
-        'versículos de memória.';
+        '\n\nNão repita nem reformule o versículo: o usuário acabou de lê-lo. ' +
+        'Acrescente — diga o que este texto exige, promete ou muda na vida de ' +
+        'quem o lê. No máximo três frases. Cite só a referência. Não traga ' +
+        'outros versículos de memória.';
     }
     /* "apenas estes versículos" queria dizer "nenhum outro", e o modelo
        entendia "recite os seis". Agora a lista é material de escolha, e
@@ -719,13 +719,19 @@
     const um = linhas.length === 1;
     return 'Versículos da Bíblia já exibidos ao usuário (Almeida Revista e ' +
       'Corrigida):\n\n' + linhas.join('\n') +
-      '\n\nResponda à pergunta com suas próprias palavras, apoiado ' +
-      (um ? 'neste texto' : 'nestes textos') + '. O usuário já está lendo ' +
-      (um ? 'o versículo' : 'os versículos') + ' na tela: não ' +
-      (um ? 'o copie' : 'os copie') + ' de volta. Cite só a referência, como ' +
-      '"1 João 1:9", ao apontar para ' + (um ? 'ele' : 'um deles') + '. ' +
-      'Não acrescente outros versículos de memória. ' +
-      'Se não responderem à pergunta, diga isso.';
+      /* "Não copie de volta" deu paráfrase: o modelo reescreveu o
+         versículo com outras palavras e gastou 84 tokens para dizer o que
+         o cartão já dizia. Proibir a cópia não bastou porque não disse o
+         que fazer no lugar. Agora o pedido é de acréscimo, com tarefa
+         concreta -- o que o texto exige, promete ou muda --, que é coisa
+         que não dá para cumprir reescrevendo o versículo. */
+      '\n\nNão repita nem reformule ' + (um ? 'o versículo' : 'os versículos') +
+      ': o usuário acabou de ' + (um ? 'lê-lo' : 'lê-los') + '. Responda à ' +
+      'pergunta acrescentando algo — o que ' + (um ? 'esse texto exige' : 'esses textos exigem') +
+      ', ' + (um ? 'promete' : 'prometem') + ' ou ' + (um ? 'muda' : 'mudam') +
+      ' na vida de quem ' + (um ? 'o lê' : 'os lê') + '. No máximo três frases. ' +
+      'Cite só a referência, como "1 João 1:9". Não acrescente outros ' +
+      'versículos de memória. Se não responderem à pergunta, diga isso.';
   }
 
   window.Biblia = {

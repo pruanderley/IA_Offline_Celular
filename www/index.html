@@ -1328,7 +1328,15 @@ async function enviar(){
       system: ($('sistema').value || SISTEMA_PADRAO),
       messages: janelaDeMensagens().map(m => ({ role:m.role, content:m.content })),
       params: Object.assign({
-        n_predict: Number($('limite').value), temperature: Number($('criatividade').value),
+        /* Com o cartão na tela, a resposta pedida é um comentário de até
+           três frases. Sem teto, o modelo enche: foram 84 tokens e 47
+           segundos para reformular um versículo que já estava lido. O
+           limite é de quanto se espera, não do que se diz -- e aqui o
+           que se espera é curto. */
+        n_predict: (achadoBiblico && achadoBiblico.versiculos.length)
+                   ? Math.min(140, Number($('limite').value))
+                   : Number($('limite').value),
+        temperature: Number($('criatividade').value),
         stop: PARADAS, emit_partial_completion: true,
         /* Uma frase por linha. O lado nativo le um texto so porque ler uma
            List<String> pelo JNI custa cinco chamadas e uma conferencia de
