@@ -187,9 +187,36 @@
   const MAX_VERSICULOS = 25;   // Salmo 119 tem 176; despejar tudo no
                                // prompt sufocaria o contexto de 2048.
 
+  /* A referencia colada no meio do texto. Quem manda o versiculo junto
+     com a referencia -- "O SENHOR e o meu pastor... Salmos 23.1" -- caia
+     na busca por palavras, que devolvia uma penca de versiculos com
+     "pastor" no lugar do salmo que a pessoa ja tinha na mao.
+     O nome do livro aqui vai de uma a tres palavras, e quem decide se
+     vale e o acharLivro, que so aceita nome conhecido: o regex sozinho
+     aceitaria "meu pastor 23" como livro. */
+  const RE_REF_SOLTA = /((?:[123]\s*)?\p{L}+(?:\s+\p{L}+){0,2})(?:\s*\.\s*|\s+)(\d{1,3})(?:\s*[:.,]\s*(\d{1,3})(?:\s*-\s*(\d{1,3}))?)?(?![\p{L}\p{N}])/giu;
+
+  function refSolta(texto){
+    const s = String(texto || '');
+    RE_REF_SOLTA.lastIndex = 0;
+    let m;
+    while((m = RE_REF_SOLTA.exec(s)) !== null){
+      let nome = m[1];
+      /* Tenta o nome inteiro e vai jogando fora a palavra da frente:
+         "me faltara Salmos" -> "faltara Salmos" -> "Salmos". */
+      for(;;){
+        if(acharLivro(nome) >= 0) return [null, nome, m[2], m[3], m[4]];
+        const corte = nome.replace(/^\s*\S+\s+/, '');
+        if(corte === nome) break;
+        nome = corte;
+      }
+    }
+    return null;
+  }
+
   function referencia(texto){
     const ix = montarIndice(); if(!ix) return null;
-    const m = RE_REF.exec(String(texto || ''));
+    const m = RE_REF.exec(String(texto || '')) || refSolta(texto);
     if(!m) return null;
     const iLivro = acharLivro(m[1]);
     if(iLivro < 0) return null;
@@ -238,13 +265,68 @@
     'no na nos nas em por para com sem sobre ao aos à às se sua seu suas seus meu minha ' +
     'diz disse fala falou bíblia biblia versiculo versiculos versículo versículos ' +
     'texto passagem capitulo capítulo sobre me diga fale mostre encontre procure qual é ' +
-    'nao não sim ser e').split(/\s+/));
+    'nao não sim ser e ' +
+    /* Palavras de pedido. "me fale apenas um versiculo sobre fe"
+       procurava tambem por "apenas", e trazia 1 Corintios 15:19 --
+       que fala de esperanca e por acaso tem a palavra. */
+    'apenas somente unicamente quero gostaria preciso poderia pode favor ' +
+    'escreva traga cite conhece sabe melhor bom bons boa boas').split(/\s+/));
+
+  const NUMERO = { um:1, uma:1, dois:2, duas:2, tres:3, quatro:4, cinco:5, seis:6 };
+
+  /* Quantos versiculos a pessoa quer. "me fale apenas um versiculo sobre
+     fe" pedia um e recebia seis -- a busca devolvia seis e o modelo
+     recitava os seis. Sem numero no pedido, um so: o padrao antigo de
+     seis transformava qualquer palavra numa enxurrada. */
+  const RE_PEDIDO = /\b(?:apenas|somente|unicamente|so)?\s*(\d{1,2}|um|uma|dois|duas|tres|quatro|cinco|seis|alguns|varios|uns)\s+(?:bons?\s+|outros?\s+|melhores?\s+)?versiculos?\b/;
+
+  function quantosPedidos(pergunta){
+    const m = achatar(pergunta).match(RE_PEDIDO);
+    if(!m) return 1;
+    if(NUMERO[m[1]] !== undefined) return NUMERO[m[1]];
+    if(m[1] === 'alguns' || m[1] === 'varios' || m[1] === 'uns') return 3;
+    const n = parseInt(m[1], 10);
+    return (n >= 1 && n <= 10) ? n : 1;
+  }
+
+  /* "seis versiculos sobre paz" procurava tambem por "seis", e trazia
+     "em bois, trinta e seis mil". O numero e o pedido, nao o assunto. */
+  function semOPedido(pergunta){
+    return achatar(pergunta).replace(RE_PEDIDO, ' ');
+  }
 
   function termosDe(pergunta){
-    return achatar(pergunta)
+    const palavras = achatar(pergunta)
       .replace(/[^\p{L}\p{N}\s]/gu, ' ')
       .split(/\s+/)
-      .filter(t => t.length >= 3 && !VAZIAS.has(t));
+      .filter(t => t && !VAZIAS.has(t));
+    const longas = palavras.filter(t => t.length >= 3);
+    /* "fe" tem duas letras e era jogada fora junto com "de" e "os":
+       digitar "fe" nao devolvia versiculo nenhum e o modelo respondia de
+       memoria, que e o pior dos mundos num aplicativo de Biblia. Se nada
+       sobrou com tres letras, vale o que a pessoa escreveu. */
+    return longas.length ? longas : palavras.filter(t => t.length >= 2);
+  }
+
+  /* O texto ja vem achatado: so a-z e 0-9 sobram de letra. */
+  function corpoDePalavra(c){
+    return !!c && ((c >= 'a' && c <= 'z') || (c >= '0' && c <= '9'));
+  }
+
+  /* O indexOf cru casava no meio da palavra: "fe" achava "perfeito",
+     "sofre" e "feito". Termo curto agora exige a palavra inteira; termo
+     de quatro letras ou mais basta comecar a palavra, que e o que pega
+     plural e flexao ("amor" acha "amores"). */
+  function casa(plano, termo){
+    const inteiro = termo.length < 4;
+    let i = plano.indexOf(termo);
+    while(i >= 0){
+      if(!corpoDePalavra(i === 0 ? '' : plano.charAt(i - 1))){
+        if(!inteiro || !corpoDePalavra(plano.charAt(i + termo.length))) return true;
+      }
+      i = plano.indexOf(termo, i + 1);
+    }
+    return false;
   }
 
   let achatados = null;   // cache do texto achatado, montado uma vez
@@ -255,7 +337,8 @@
     ix.livros.forEach((livro, li) => {
       livro.chapters.forEach((cap, ci) => {
         cap.forEach((v, vi) => {
-          achatados.push({ li: li, ci: ci, vi: vi, plano: achatar(v), tam: v.length });
+          achatados.push({ li: li, ci: ci, vi: vi, plano: achatar(v), tam: v.length,
+                           frase: /^[^a-z\u00e0-\u00ff]*[A-Z\u00c0-\u00dd]/.test(v) });
         });
       });
     });
@@ -274,14 +357,23 @@
       const item = lista[i];
       let casou = 0;
       for(let t = 0; t < termos.length; t++){
-        if(item.plano.indexOf(termos[t]) >= 0) casou++;
+        if(casa(item.plano, termos[t])) casou++;
       }
       if(!casou) continue;
       /* Mais termos casados pesa muito mais que qualquer outra coisa.
          Entre dois versículos com os mesmos termos, o mais curto ganha:
          a mesma ideia em menos palavras é a passagem mais direta, e
          ainda custa menos prompt num aparelho lento. */
-      const pontos = casou * 1000 - Math.min(item.tam, 900) / 10;
+      /* Quantos termos casaram manda em tudo. Depois vem comecar com
+         maiuscula, que e sinal de frase inteira e nao do rabo de uma
+         ("desconheceram o caminho da paz."), e o tamanho perto de cem
+         letras, que e o de quem diz a coisa sem ser retalho nem sermao.
+         Premiar a palavra repetida foi tentado e saiu pior: trazia quem
+         discute o assunto (Ezequiel 34:2 para "pastor") no lugar de
+         quem o diz (1 Pedro 2:25). */
+      const pontos = casou * 1000
+        + (item.frase ? 60 : 0)
+        - Math.abs(Math.min(item.tam, 320) - 105) / 4;
       achados.push({ i: i, pontos: pontos, casou: casou });
     }
     achados.sort((a, b) => b.pontos - a.pontos);
@@ -305,7 +397,8 @@
     const r = referencia(pergunta);
     if(r) return r;   // inclui o fora-de-faixa: pediu referência, recebe
                       // resposta sobre a referência, não uma busca solta.
-    const achados = procurar(pergunta, quantos);
+    const n = quantos || quantosPedidos(pergunta);
+    const achados = procurar(semOPedido(pergunta), n);
     return achados.length
       ? { tipo: 'busca', versiculos: achados }
       : { tipo: 'nada', versiculos: [] };
@@ -319,10 +412,23 @@
   function blocoParaModelo(consulta){
     if(!consulta || !consulta.versiculos.length) return '';
     const linhas = consulta.versiculos.map(v => citar(v) + ' — ' + v.texto);
+    /* Quem pediu uma referência quer aquele texto, e nada mais. */
+    if(consulta.tipo === 'referencia'){
+      return 'Texto bíblico pedido (João Ferreira de Almeida, Revista e Corrigida):\n\n' +
+        linhas.join('\n') +
+        '\n\nResponda sobre este texto. Não traga outros versículos de memória.';
+    }
+    /* "apenas estes versículos" queria dizer "nenhum outro", e o modelo
+       entendia "recite os seis". Agora a lista é material de escolha, e
+       o número está dito. */
+    const um = linhas.length === 1;
     return 'Versículos da Bíblia (João Ferreira de Almeida, Revista e Corrigida):\n\n' +
       linhas.join('\n') +
-      '\n\nResponda usando apenas estes versículos. Cite a referência ao usá-los. ' +
-      'Se eles não responderem à pergunta, diga isso em vez de recorrer à memória.';
+      (um
+        ? '\n\nResponda com este versículo, citando a referência.'
+        : '\n\nEscolha o mais adequado e responda com ele, citando a referência. Não liste a lista inteira.') +
+      ' Não acrescente outros versículos de memória. ' +
+      'Se não responderem à pergunta, diga isso.';
   }
 
   window.Biblia = {
@@ -336,6 +442,7 @@
     referencia: referencia,
     procurar: procurar,
     consultar: consultar,
+    quantosPedidos: quantosPedidos,
     citar: citar,
     blocoParaModelo: blocoParaModelo,
     _achatar: achatar,

@@ -1213,7 +1213,7 @@ async function enviar(){
      fora o cache da conversa inteira. */
   let achadoBiblico = null;
   if(USAR_BIBLIA && window.Biblia && window.Biblia.pronta()){
-    achadoBiblico = window.Biblia.consultar(texto, 6);
+    achadoBiblico = window.Biblia.consultar(texto);
     const bloco = window.Biblia.blocoParaModelo(achadoBiblico);
     if(bloco) texto = bloco + '\n\nPergunta: ' + texto;
   }
