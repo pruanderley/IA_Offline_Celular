@@ -24,6 +24,35 @@
 (function(){
   'use strict';
 
+  /* ==================================================================
+     ASSUNTOS  --  esta tabela e sua, escreva nela
+
+     A busca por palavra acha o versiculo que *contem* a palavra, nao o
+     versiculo que a pessoa quer. Quem digita "perdao" cai em Marcos
+     3:29 -- o pecado imperdoavel -- porque e um versiculo curto, de
+     frase inteira, com a palavra dentro. Nenhum ajuste de pontuacao
+     conserta isso: a busca nao sabe teologia, quem sabe e voce.
+
+     Aqui voce diz qual versiculo responde cada assunto. Quando a
+     palavra digitada estiver nesta tabela, vai o versiculo que voce
+     escolheu. Fora dela, a busca continua como esta.
+
+     Uma linha por assunto. A referencia se escreve do jeito normal, e
+     pode ser uma so ou varias:
+
+       'perdao':    '1 Joao 1:9',
+       'medo':      ['Isaias 41:10', '2 Timoteo 1:7'],
+       'ansiedade': 'Filipenses 4:6-7',
+
+     Acento tanto faz: 'perdao' e 'perdao' com til dao no mesmo.
+     Referencia errada nao quebra o aplicativo -- cai na busca, e o
+     teste .github/teste-biblia-assuntos.js aponta qual linha errou.
+     ================================================================== */
+  const ASSUNTOS = {
+
+  };
+
+
   const dados = () => (typeof window !== 'undefined' && window.bibleData_JFA) || null;
 
   /* Sem acento, sem maiúscula, sem pontuação de borda. É como todo
@@ -392,15 +421,79 @@
   /* ---------- o que vai para o modelo ----------
      Referência ganha da busca sempre: se a pessoa pediu Jo 3:16, ela
      quer Jo 3:16, e não os versículos mais parecidos com a frase. */
+  let assuntosPlanos = null;
+  function mapaAssuntos(){
+    if(assuntosPlanos) return assuntosPlanos;
+    assuntosPlanos = new Map();
+    Object.keys(ASSUNTOS).forEach(k => {
+      const v = ASSUNTOS[k];
+      assuntosPlanos.set(achatar(k), Array.isArray(v) ? v.slice() : [v]);
+    });
+    return assuntosPlanos;
+  }
+
+  const chaveDe = v => v.livro + ' ' + v.cap + ':' + v.ver;
+
+  /* Os versiculos que voce escolheu para o assunto, na ordem em que
+     escreveu. Para quando a tabela nao cobre o assunto ou nao enche o
+     numero pedido, a busca completa depois. */
+  function porAssunto(pergunta, quantos){
+    const mapa = mapaAssuntos();
+    if(!mapa.size) return [];
+    const termos = termosDe(semOPedido(pergunta));
+    const saida = [], vistos = new Set();
+    for(let i = 0; i < termos.length && saida.length < quantos; i++){
+      const refs = mapa.get(termos[i]);
+      if(!refs) continue;
+      for(let j = 0; j < refs.length && saida.length < quantos; j++){
+        const r = referencia(refs[j]);
+        /* Referencia errada na tabela nao derruba nada: fica de fora e
+           a busca assume. O conferirAssuntos diz qual e. */
+        if(!r || r.tipo !== 'referencia') continue;
+        for(let k = 0; k < r.versiculos.length && saida.length < quantos; k++){
+          const v = r.versiculos[k];
+          if(vistos.has(chaveDe(v))) continue;
+          vistos.add(chaveDe(v));
+          saida.push(v);
+        }
+      }
+    }
+    return saida;
+  }
+
+  /* Confere a tabela inteira contra o arquivo da Biblia. Devolve as
+     linhas cuja referencia nao existe -- erro de digitacao, capitulo
+     que o livro nao tem, nome de livro que nao e nome de livro. */
+  function conferirAssuntos(){
+    const ruins = [];
+    mapaAssuntos().forEach((refs, assunto) => {
+      refs.forEach(ref => {
+        const r = referencia(ref);
+        if(!r || r.tipo !== 'referencia' || !r.versiculos.length){
+          ruins.push(assunto + ' -> ' + ref);
+        }
+      });
+    });
+    return ruins;
+  }
+
   function consultar(pergunta, quantos){
     if(!dados()) return { tipo: 'sem-dados', versiculos: [] };
     const r = referencia(pergunta);
     if(r) return r;   // inclui o fora-de-faixa: pediu referência, recebe
                       // resposta sobre a referência, não uma busca solta.
     const n = quantos || quantosPedidos(pergunta);
-    const achados = procurar(semOPedido(pergunta), n);
+    const achados = porAssunto(pergunta, n);
+    const daTabela = achados.length;
+    if(achados.length < n){
+      const vistos = new Set(achados.map(chaveDe));
+      const busca = procurar(semOPedido(pergunta), n + daTabela);
+      for(let i = 0; i < busca.length && achados.length < n; i++){
+        if(!vistos.has(chaveDe(busca[i]))) achados.push(busca[i]);
+      }
+    }
     return achados.length
-      ? { tipo: 'busca', versiculos: achados }
+      ? { tipo: 'busca', versiculos: achados, daTabela: daTabela }
       : { tipo: 'nada', versiculos: [] };
   }
 
@@ -443,6 +536,7 @@
     procurar: procurar,
     consultar: consultar,
     quantosPedidos: quantosPedidos,
+    conferirAssuntos: conferirAssuntos,
     citar: citar,
     blocoParaModelo: blocoParaModelo,
     _achatar: achatar,

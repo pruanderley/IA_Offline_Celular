@@ -1,6 +1,6 @@
 global.window = global;
-require('/home/claude/ia_offline_celular/www/biblia-jfa.js');
-require('/home/claude/ia_offline_celular/www/biblia.js');
+require(require('path').join(__dirname,'..','www','biblia-jfa.js'));
+require(require('path').join(__dirname,'..','www','biblia.js'));
 const B = window.Biblia;
 let falhas = 0;
 function ok(cond, nome, extra){

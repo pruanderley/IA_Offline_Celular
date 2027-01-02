@@ -1,7 +1,7 @@
 // Carrega os dois arquivos como o navegador faria e testa a consulta.
 global.window = global;
-require('/home/claude/ia_offline_celular/www/biblia-jfa.js');
-require('/home/claude/ia_offline_celular/www/biblia.js');
+require(require('path').join(__dirname,'..','www','biblia-jfa.js'));
+require(require('path').join(__dirname,'..','www','biblia.js'));
 const B = window.Biblia;
 const ok = (c,m) => { if(!c){ console.error('FALHOU: ' + m); process.exit(1); } };
 
