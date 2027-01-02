@@ -53,5 +53,6 @@
 !.github/
 !.github/*.py
 !.github/*.ps1
+!.github/*.js
 !.github/workflows/
 !.github/workflows/*.yml

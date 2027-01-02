@@ -175,7 +175,12 @@
   const RE_REF = new RegExp(
     '^\\s*' +
     '((?:[123]|i{1,3})?\\s*[a-zA-ZÀ-ÿ][a-zA-ZÀ-ÿ\\s]*?)' +  // nome do livro
-    '\\s+(\\d{1,3})' +                                       // capítulo
+    // Separador entre o nome e o capítulo: espaço, ou o ponto da
+    // abreviatura colado -- "Jo.3:16", "1Co.13.4", "Sl.23" são jeitos
+    // correntes de escrever, e sem isto nenhum deles era reconhecido.
+    // A alternativa exige um dos dois: "João3:16", sem separador nenhum,
+    // continua fora, porque aí a fronteira do nome vira adivinhação.
+    '(?:\\s*\\.\\s*|\\s+)(\\d{1,3})' +                      // capítulo
     '(?:\\s*[:.,]\\s*(\\d{1,3})(?:\\s*-\\s*(\\d{1,3}))?)?' + // versículo, faixa
     '\\s*$');
 
