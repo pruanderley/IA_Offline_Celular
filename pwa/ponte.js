@@ -159,6 +159,23 @@
     return toks ? { toks, porSeg } : null;
   }
 
+  /* AS PARADAS.
+
+     O app sempre mandou uma lista 'stop' nos parametros, e a ponte jogava
+     fora. No Android isso nem importava: o plugin nativo tambem descartava
+     -- o jni.cpp so lia n_predict e temperature -- e foi preciso um patch
+     no build para a lista passar a valer.
+
+     Aqui nao precisa de patch nenhum: o wllama expoe 'stop' na sua API
+     compativel com a da OpenAI. Era so repassar. */
+  function paradas(p){
+    const v = p && p.stop;
+    if(!v) return undefined;
+    const lista = (Array.isArray(v) ? v : [v])
+      .map(x => String(x || '').trim()).filter(Boolean);
+    return lista.length ? lista : undefined;
+  }
+
   function traduzir(e){
     const m = String((e && e.message) || e || '');
     if(/\bABORT\b|out of memory|OOM|memory access out of bounds|Cannot enlarge memory/i.test(m)){
@@ -289,6 +306,7 @@
           prompt: params.prompt,
           max_tokens: Number(params.n_predict) || 64,
           temperature: Number(params.temperature) || 0,
+          stop: paradas(params),
           abortSignal: abortando.signal,
           stream: true,
           onData: c => {
@@ -339,6 +357,7 @@
             messages: lista,
             max_tokens: Number(params.n_predict) || 512,
             temperature: Number(params.temperature) || 0.7,
+            stop: paradas(params),
             // O MESMO motivo da janela de conversa do app: com o prefixo
             // intacto, so o que mudou e reprocessado.
             cache_prompt: true,
@@ -354,6 +373,7 @@
             prompt: texto,
             max_tokens: Number(params.n_predict) || 512,
             temperature: Number(params.temperature) || 0.7,
+            stop: paradas(params),
             abortSignal: abortando.signal,
             stream: true,
             onData: aoPedaco
