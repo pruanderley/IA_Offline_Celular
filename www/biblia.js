@@ -49,7 +49,104 @@
      teste .github/teste-biblia-assuntos.js aponta qual linha errou.
      ================================================================== */
   const ASSUNTOS = {
+  'ansiedade':   ['Filipenses 4:6-7', '1 Pedro 5:7', 'Mateus 6:34'],
+  'ansioso':     ['Filipenses 4:6-7', '1 Pedro 5:7'],
+  'medo':        ['Isaías 41:10', '2 Timóteo 1:7', 'Salmos 27:1'],
+  'temor':       ['Provérbios 9:10', 'Salmos 111:10'],
+  'tristeza':    ['Salmos 34:18', 'Mateus 5:4', 'João 16:22'],
+  'luto':        ['Apocalipse 21:4', 'Salmos 23:4', '1 Tessalonicenses 4:13'],
+  'solidao':     ['Hebreus 13:5', 'Salmos 27:10', 'Deuteronômio 31:6'],
+  'desanimo':    ['Gálatas 6:9', 'Isaías 40:31', '2 Coríntios 4:16'],
+  'cansaco':     ['Mateus 11:28', 'Isaías 40:29'],
+  'raiva':       ['Efésios 4:26', 'Tiago 1:19', 'Provérbios 15:1'],
+  'ira':         ['Efésios 4:26', 'Provérbios 15:1'],
+  'culpa':       ['Salmos 32:5', '1 João 1:9', 'Romanos 8:1'],
+  'vergonha':    ['Romanos 10:11', 'Salmos 34:5'],
+  'inveja':      ['Tiago 3:16', 'Provérbios 14:30'],
+  'amargura':    ['Hebreus 12:15', 'Efésios 4:31'],
+  'vinganca':    ['Romanos 12:19', 'Provérbios 20:22'],
 
+  'perdao':      ['1 João 1:9', 'Efésios 4:32', 'Mateus 6:14', 'Colossenses 3:13'],
+  'arrependimento': ['Atos 3:19', '2 Crônicas 7:14', 'Salmos 51:10'],
+  'fe':          ['Hebreus 11:1', 'Romanos 10:17', 'Efésios 2:8'],
+  'oracao':      ['Filipenses 4:6', '1 Tessalonicenses 5:17', 'Tiago 5:16'],
+  'jejum':       ['Mateus 6:16', 'Isaías 58:6'],
+  'esperanca':   ['Romanos 15:13', 'Jeremias 29:11', 'Romanos 8:24'],
+  'alegria':     ['Neemias 8:10', 'Filipenses 4:4', 'Salmos 16:11'],
+  'paz':         ['João 14:27', 'Filipenses 4:7', 'Isaías 26:3'],
+  'gratidao':    ['1 Tessalonicenses 5:18', 'Salmos 107:1', 'Colossenses 3:17'],
+  'consolo':     ['2 Coríntios 1:3-4', 'Salmos 119:50', 'Mateus 5:4'],
+  'descanso':    ['Mateus 11:28', 'Salmos 23:2', 'Hebreus 4:9'],
+
+  'amor':        ['1 Coríntios 13:4-7', 'João 13:34', '1 João 4:19'],
+  'graca':       ['Efésios 2:8-9', '2 Coríntios 12:9', 'Romanos 3:24'],
+  'salvacao':    ['João 3:16', 'Romanos 10:9', 'Atos 4:12'],
+  'pecado':      ['Romanos 3:23', 'Romanos 6:23', '1 João 1:8'],
+  'humildade':   ['Tiago 4:10', 'Filipenses 2:3', 'Provérbios 11:2'],
+  'soberba':     ['Provérbios 16:18', 'Tiago 4:6'],
+  'orgulho':     ['Provérbios 16:18', 'Tiago 4:6'],
+  'sabedoria':   ['Tiago 1:5', 'Provérbios 3:5-6', 'Provérbios 9:10'],
+  'obediencia':  ['João 14:15', '1 Samuel 15:22', 'Tiago 1:22'],
+  'santidade':   ['1 Pedro 1:16', 'Hebreus 12:14'],
+  'tentacao':    ['1 Coríntios 10:13', 'Tiago 1:14', 'Mateus 26:41'],
+  'paciencia':   ['Tiago 1:4', 'Romanos 12:12'],
+  'mansidao':    ['Mateus 5:5', 'Gálatas 5:23'],
+  'bondade':     ['Gálatas 5:22', 'Efésios 4:32'],
+  'verdade':     ['João 8:32', 'João 14:6', 'Efésios 4:25'],
+  'mentira':     ['Provérbios 12:22', 'Efésios 4:25', 'Colossenses 3:9'],
+  'hipocrisia':  ['Mateus 23:28', 'Mateus 6:1'],
+  'julgar':      ['Mateus 7:1', 'Romanos 14:13'],
+  'idolatria':   ['Êxodo 20:3', '1 João 5:21'],
+
+  'sofrimento':  ['Romanos 8:18', '2 Coríntios 1:3-4', '1 Pedro 5:10'],
+  'provacao':    ['Tiago 1:2-4', '1 Pedro 1:7', 'Romanos 5:3'],
+  'perseguicao': ['Mateus 5:10', '2 Timóteo 3:12'],
+  'doenca':      ['Tiago 5:14-15', 'Salmos 103:3'],
+  'morte':       ['João 11:25', '1 Coríntios 15:55', 'Salmos 116:15'],
+  'velhice':     ['Salmos 71:9', 'Provérbios 16:31'],
+  'juventude':   ['1 Timóteo 4:12', 'Eclesiastes 12:1'],
+  'viuva':       ['Tiago 1:27', 'Salmos 68:5'],
+  'orfao':       ['Tiago 1:27', 'Salmos 68:5'],
+
+  'lingua':      ['Tiago 3:5-6', 'Provérbios 18:21', 'Efésios 4:29'],
+  'fofoca':      ['Provérbios 16:28', 'Provérbios 20:19'],
+  'justica':     ['Miquéias 6:8', 'Provérbios 21:3', 'Amós 5:24'],
+  'misericordia':['Lamentações de Jeremias 3:22-23', 'Mateus 5:7', 'Lucas 6:36'],
+  'generosidade':['2 Coríntios 9:7', 'Provérbios 11:25', 'Atos 20:35'],
+  'pobreza':     ['Provérbios 19:17', 'Tiago 2:5'],
+  'riqueza':     ['1 Timóteo 6:10', 'Mateus 6:19-21', 'Provérbios 23:4'],
+  'ganancia':    ['Lucas 12:15', 'Hebreus 13:5'],
+  'contentamento':['Filipenses 4:11-13', '1 Timóteo 6:6'],
+  'trabalho':    ['Colossenses 3:23', 'Provérbios 14:23', '2 Tessalonicenses 3:10'],
+  'preguica':    ['Provérbios 6:6', 'Provérbios 13:4'],
+
+  'casamento':   ['Gênesis 2:24', 'Efésios 5:25', 'Eclesiastes 4:9-12'],
+  'familia':     ['Josué 24:15', 'Provérbios 22:6', 'Efésios 6:4'],
+  'filhos':      ['Salmos 127:3', 'Provérbios 22:6', 'Efésios 6:4'],
+  'pais':        ['Êxodo 20:12', 'Efésios 6:1-2'],
+  'amizade':     ['Provérbios 17:17', 'Provérbios 27:17', 'João 15:13'],
+  'proximo':     ['Marcos 12:31', 'Lucas 10:27', 'Romanos 13:10'],
+  'inimigos':    ['Mateus 5:44', 'Romanos 12:20-21'],
+  'reconciliacao':['Mateus 5:23-24', '2 Coríntios 5:18'],
+  'unidade':     ['Salmos 133:1', 'Efésios 4:3', 'João 17:21'],
+  'servir':      ['Marcos 10:45', 'Gálatas 5:13', 'Mateus 20:26'],
+  'lideranca':   ['1 Timóteo 3:1-2', '1 Pedro 5:2-3'],
+  'hospitalidade':['Hebreus 13:2', 'Romanos 12:13'],
+  'conselho':    ['Provérbios 11:14', 'Provérbios 15:22'],
+
+  'igreja':      ['Hebreus 10:25', 'Atos 2:42', 'Efésios 4:11-12'],
+  'evangelismo': ['Marcos 16:15', 'Mateus 28:19-20', 'Romanos 10:14'],
+  'missoes':     ['Mateus 28:19', 'Atos 1:8'],
+  'palavra':     ['2 Timóteo 3:16', 'Salmos 119:105', 'Hebreus 4:12'],
+  'louvor':      ['Salmos 150:6', 'Salmos 100:4', 'Hebreus 13:15'],
+  'adoracao':    ['João 4:24', 'Salmos 95:6'],
+  'deus':        ['Salmos 46:1', '1 João 4:8', 'Deuteronômio 6:4'],
+  'jesus':       ['João 14:6', 'Colossenses 1:16', 'Hebreus 13:8'],
+  'cristo':      ['João 14:6', 'Hebreus 13:8'],
+  'criacao':     ['Gênesis 1:1', 'Salmos 19:1', 'João 1:3'],
+  'eterna':      ['João 3:16', 'João 17:3', '1 João 5:11'],
+  'guerra':      ['Efésios 6:11-12', 'Tiago 4:7', '1 Pedro 5:8'],
+  'vigilancia':  ['Marcos 13:33', '1 Pedro 5:8']
   };
 
 
@@ -93,10 +190,10 @@
     'Salmos':['sl','sal','salmo','salmos','ps'],
     'Provérbios':['pv','prov','proverbios','pr'],
     'Eclesiastes':['ec','ecl','eclesiastes'],
-    'Cantares de Salomão':['ct','cant','cantares','canticos','cantico dos canticos'],
+    'Cântico dos Cânticos':['ct','cant','cantares','canticos','cantares de salomao'],
     'Isaías':['is','isa','isaias'],
     'Jeremias':['jr','jer','jeremias'],
-    'Lamentações de Jeremias':['lm','lam','lamentacoes'],
+    'Lamentações':['lm','lam','lamentacoes de jeremias'],
     'Ezequiel':['ez','eze','ezequiel'],
     'Daniel':['dn','dan','daniel'],
     'Oséias':['os','ose','oseias'],
@@ -115,7 +212,7 @@
     'Marcos':['mc','mar','marcos'],
     'Lucas':['lc','luc','lucas'],
     'João':['jo','joao','jh'],
-    'Atos dos Apóstolos':['at','ato','atos'],
+    'Atos':['at','ato','atos dos apostolos'],
     'Romanos':['rm','rom','romanos'],
     '1 Coríntios':['1co','1cor','1corintios'],
     '2 Coríntios':['2co','2cor','2corintios'],
@@ -464,6 +561,23 @@
   /* Confere a tabela inteira contra o arquivo da Biblia. Devolve as
      linhas cuja referencia nao existe -- erro de digitacao, capitulo
      que o livro nao tem, nome de livro que nao e nome de livro. */
+  /* As chaves de APELIDOS sao nomes de livro, e eu escrevi esses nomes de
+     memoria em vez de ler o arquivo. Tres nao batiam -- "Cantares de
+     Salomao" onde o arquivo diz "Cantico dos Canticos", "Lamentacoes de
+     Jeremias" onde diz "Lamentacoes", "Atos dos Apostolos" onde diz
+     "Atos". A consequencia passou meses invisivel: o livro continuava
+     achavel pelo nome inteiro, mas as abreviaturas nunca foram
+     registradas. "At 2:42" nao funcionava, e Atos e dos livros mais
+     citados no pulpito.
+
+     Falhar calado assim e o pior tipo de defeito numa ferramenta de
+     consulta. Esta funcao existe para que a proxima vez faca barulho. */
+  function conferirApelidos(){
+    const b = dados(); if(!b) return ['sem dados para conferir'];
+    const nomes = new Set(b.map(L => L.name));
+    return Object.keys(APELIDOS).filter(k => !nomes.has(k));
+  }
+
   function conferirAssuntos(){
     const ruins = [];
     mapaAssuntos().forEach((refs, assunto) => {
@@ -532,6 +646,7 @@
       b.forEach(L => { c += L.chapters.length; L.chapters.forEach(x => v += x.length); });
       return { livros: b.length, capitulos: c, versiculos: v };
     },
+    conferirApelidos: conferirApelidos,
     referencia: referencia,
     procurar: procurar,
     consultar: consultar,

@@ -19,7 +19,11 @@ function carregar(entradas){
       .map(k => '    ' + JSON.stringify(k) + ': ' + JSON.stringify(entradas[k]) + ',')
       .join('\n');
     const antes = fonte;
-    fonte = fonte.replace(/const ASSUNTOS = \{\s*\};/, 'const ASSUNTOS = {\n' + corpo + '\n  };');
+    /* A tabela nasceu vazia e o teste so sabia substituir vazio. Assim
+       que ela foi preenchida, a injecao parou de encaixar e o teste
+       morreu em vez de testar -- justamente quando passou a ter conteudo
+       para proteger. Agora troca a tabela inteira, cheia ou vazia. */
+    fonte = fonte.replace(/const ASSUNTOS = \{[\s\S]*?\n  \};/, 'const ASSUNTOS = {\n' + corpo + '\n  };');
     if(fonte === antes) throw new Error('a tabela ASSUNTOS mudou de forma: o teste nao soube injetar');
   }
   const jan = { bibleData_JFA: DADOS };
