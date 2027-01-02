@@ -1,4 +1,9 @@
-/* Prova o mecanismo da tabela de ASSUNTOS. A tabela no repositorio esta
+/* Prova o mecanismo da tabela de ASSUNTOS.
+
+   As perguntas aqui vem na forma de pedido ("me fale sobre X") porque o
+   assunto sozinho nao dispara mais nada: estar na tabela diz que X e
+   assunto biblico, nao que a pessoa esta pedindo Escritura agora. Quem
+   cuida disso e o teste-intencao.js. A tabela no repositorio esta
    vazia de proposito -- quem a preenche e o pastor -- entao o teste
    injeta entradas no proprio arquivo e carrega o resultado, para estar
    exercitando o codigo que roda no celular, nao uma copia dele. */
@@ -41,7 +46,7 @@ const refs = r => r.versiculos.map(v => v.livro + ' ' + v.cap + ':' + v.ver);
 console.log('\n== 1. tabela vazia: nada muda ==');
 const vazia = carregar(null);
 ok(vazia.conferirAssuntos().length === 0, 'nao ha referencia errada para conferir');
-const semTabela = refs(vazia.consultar('perdao'));
+const semTabela = refs(vazia.consultar('me fale sobre perdao'));
 ok(semTabela.length === 1, 'a busca continua devolvendo um', semTabela[0]);
 
 console.log('\n== 2. o assunto manda na busca ==');
@@ -50,18 +55,18 @@ const cheia = carregar({
   medo: ['Isaías 41:10', '2 Timóteo 1:7'],
   ansiedade: 'Filipenses 4:6-7'
 });
-const p = cheia.consultar('perdao');
+const p = cheia.consultar('me fale sobre perdao');
 ok(refs(p)[0] === '1 João 1:9', 'perdao -> 1 Joao 1:9, e nao Marcos 3:29', refs(p).join(', '));
 ok(p.daTabela === 1, 'o resultado diz que veio da tabela', 'daTabela=' + p.daTabela);
 ok(refs(cheia.consultar('me fale sobre o perdão de Deus'))[0] === '1 João 1:9',
    'tambem dentro de uma frase');
-ok(refs(cheia.consultar('perdão'))[0] === '1 João 1:9', 'com acento tambem');
+ok(refs(cheia.consultar('me fale sobre perdão'))[0] === '1 João 1:9', 'com acento tambem');
 
 console.log('\n== 3. varios versiculos para um assunto ==');
 const m2 = refs(cheia.consultar('dois versículos sobre medo'));
 ok(m2.length === 2 && m2[0] === 'Isaías 41:10' && m2[1] === '2 Timóteo 1:7',
    'medo -> os dois que a tabela lista, na ordem', m2.join(', '));
-const m1 = refs(cheia.consultar('medo'));
+const m1 = refs(cheia.consultar('me fale sobre medo'));
 ok(m1.length === 1 && m1[0] === 'Isaías 41:10', 'pedindo um, vem o primeiro', m1.join(', '));
 
 console.log('\n== 4. faixa de versiculos na tabela ==');
@@ -84,7 +89,7 @@ console.log('\n== 6. assunto fora da tabela precisa de pedido explicito ==');
    Agora a consulta exige prova de intencao: a palavra esta na tabela, ou
    a pessoa pede a Biblia por escrito. Assunto fora da tabela e sem pedido
    e conversa, e conversa nao leva versiculo. */
-const fora = cheia.consultar('colheita');
+const fora = cheia.consultar('me fale sobre colheita');
 ok(fora.tipo === 'fora-de-assunto' && fora.versiculos.length === 0,
    'so a palavra, fora da tabela, nao dispara consulta', fora.tipo);
 const pedida = cheia.consultar('versiculo sobre colheita');
@@ -103,10 +108,10 @@ const torta = carregar({
 const ruins = torta.conferirAssuntos();
 ok(ruins.length === 3, 'o conferidor aponta as tres linhas erradas', ruins.join(' | '));
 ok(/perdao/.test(ruins.join(' ')) && /99/.test(ruins.join(' ')), 'e diz qual assunto e qual referencia');
-const tp = torta.consultar('perdao');
+const tp = torta.consultar('me fale sobre perdao');
 ok(tp.versiculos.length === 1 && tp.daTabela === 0, 'perdao com referencia torta cai na busca',
    refs(tp).join(', '));
-const tz = refs(torta.consultar('paz'));
+const tz = refs(torta.consultar('me fale sobre paz'));
 ok(tz[0] === 'Filipenses 4:7', 'a referencia boa da linha ainda vale', tz.join(', '));
 
 console.log('\n== 8. referencia digitada ainda ganha de tudo ==');

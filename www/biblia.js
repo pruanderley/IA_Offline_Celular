@@ -704,11 +704,41 @@
     'palavra de deus','texto sagrado','nas escrituras'
   ].join('|') + ')([^\\p{L}]|$)', 'u');
 
+  /* O ASSUNTO NAO E O PEDIDO
+
+     Estar na tabela dizia "isto e assunto biblico", e isso bastava para
+     disparar. Mas 20 dos 92 assuntos sao palavras do dia a dia --
+     trabalho, familia, filhos, pais, verdade, paz, morte, lingua. Entao
+     "meu trabalho esta dificil" recebia Colossenses 3:23 e "minha
+     familia" recebia Josue 24:15, sem ninguem ter pedido nada.
+
+     Quem escreve uma palavra escreveu uma palavra. Quem escreve "me
+     fale sobre trabalho" fez um pedido. A diferenca nao esta no
+     assunto, esta na forma: ou a pessoa pergunta, ou manda falar, ou
+     nomeia a Escritura. Sem um desses tres, conversa e conversa. */
+  const RE_PERGUNTA = /\?|(^|[^\p{L}])(o que|oque|qual|quais|como|por que|porque|porquê|quem|onde|quando)([^\p{L}]|$)/u;
+
+  const RE_MANDA_FALAR = new RegExp('(^|[^\\p{L}])(' + [
+    'fale','fala','falar','diga','diz','dizer','conte','conta','contar',
+    'explique','explica','explicar','resuma','resumo','resumir',
+    'ensine','ensina','ensinar','mostre','mostra','mostrar',
+    'cite','cita','citar','traga','trazer','comente','comenta','comentar',
+    'medite','meditar','meditacao','estudo','estudar','pregacao','sermao',
+    'quero saber','preciso saber','me ajude com'
+  ].join('|') + ')([^\\p{L}]|$)', 'u');
+
+  function pedeAlgo(plano){
+    return RE_PERGUNTA.test(plano) || RE_MANDA_FALAR.test(plano);
+  }
+
   function querBiblia(pergunta){
     const plano = achatar(pergunta);
+    /* Nomear a Escritura e pedido por si so: quem escreve "versiculo"
+       ou "biblia" ja disse o que quer. */
     if(PEDE_BIBLIA.test(plano)) return true;
     const mapa = mapaAssuntos();
     if(!mapa.size) return false;
+    if(!pedeAlgo(plano)) return false;
     return termosDe(semOPedido(pergunta)).some(t => mapa.has(t));
   }
 

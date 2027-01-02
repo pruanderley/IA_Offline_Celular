@@ -47,12 +47,12 @@ caso('o que a bíblia diz sobre a fé que salva', 'Hebreus 11:1');
 caso('me fale sobre medo segundo Deus', 'Isaías 41:10', 'e nao Salmos 46:1');
 
 console.log('\n== sem "sobre", o primeiro assunto vale ==');
-caso('o perdão de Deus', '1 João 1:9', 'perdao e o assunto, Deus e o complemento');
+caso('me fale sobre o perdão de Deus', '1 João 1:9', 'perdao e o assunto, Deus e o complemento');
 caso('quem é Jesus', 'João 14:6');
 
 console.log('\n== palavra de duas letras nao some na frase ==');
-caso('fé', 'Hebreus 11:1');
-caso('tenho pouca fé ultimamente', 'Hebreus 11:1', 'antes o "fe" caia e sobrava a busca');
+caso('o que é fé', 'Hebreus 11:1');
+caso('o que a bíblia diz de quem tem pouca fé', 'Hebreus 11:1', 'antes o "fe" caia e sobrava a busca');
 
 console.log('\n== um versiculo, nao uma penca ==');
 for(const q of ['Me fale sobre fé', 'Faça um resumo biblicamente sobre a palavra fé']){

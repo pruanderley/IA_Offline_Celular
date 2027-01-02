@@ -22,10 +22,12 @@ const b2 = B.blocoParaModelo(r2);
 ok(!/Escolha/.test(b2), 'sem "escolha" quando já é um só');
 ok(/memória/.test(b2), 'proíbe versículo de memória');
 
-console.log('\n== 3. palavra solta ==');
+console.log('\n== 3. pedido curto traz um, palavra solta nao traz nada ==');
 for(const w of ['perdão','fé','amor']){
-  const r = B.consultar(w);
-  ok(r.versiculos.length === 1, 'digitar "' + w + '" devolve 1', 'n=' + r.versiculos.length);
+  const r = B.consultar('me fale sobre ' + w);
+  ok(r.versiculos.length === 1, 'pedir "' + w + '" devolve 1', 'n=' + r.versiculos.length);
+  const so = B.consultar(w);
+  ok(so.versiculos.length === 0, 'digitar "' + w + '" sozinho nao dispara', so.tipo);
 }
 
 console.log('\n== 4. quando pede mais, recebe mais ==');
