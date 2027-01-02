@@ -301,6 +301,7 @@ pre{ margin:12px 0 0; padding:12px; border-radius:12px; background:var(--fundo);
       <p class="nota">Toque num modelo para carregá-lo na hora.</p>
       <button class="acao espaco" id="bt-escolher">Escolher um arquivo do aparelho</button>
       <div class="trilho" id="trilho-import" hidden><i id="prog-import"></i></div>
+      <p class="nota ruim" id="aviso-import" hidden></p>
       <p class="nota" id="tx-import"></p>
       <div id="locais"></div>
       <p class="nota" id="aviso-locais"></p>
@@ -451,8 +452,41 @@ let CANCELADO=false;
    de visao carregado junto com o seu projetor (mmproj). */
 const ANEXOS = [];
 let MMPROJ = null, VISAO = false;
-const SISTEMA_PADRAO = 'Você é um assistente prestativo. Responda em português do Brasil, ' +
-  'de forma clara e direta. Não repita a pergunta.';
+/* POR QUE ESTE TEXTO FICOU TÃO ESPECÍFICO
+
+   Num aparelho, cada token custa tempo de verdade. Na medição que motivou
+   esta mudança o modelo respondia a 0,3 token por segundo: cada palavra
+   custava uns 3 segundos.
+
+   A um "Obrigado" ele devolveu 39 tokens -- "De nada! Se tiver mais alguma
+   dúvida ou precisar de ajuda com algo mais, sinta-se à vontade para
+   perguntar. Estou aqui para ajudar!". Úteis ali: dois. Os outros 37
+   viraram dois minutos de espera para dizer nada.
+
+   O texto anterior pedia "clara e direta", e isso não bastou: nenhum
+   modelo entende "direta" como "não se despeça". As fórmulas de cortesia
+   precisam ser proibidas uma por uma, porque é assim que elas aparecem.
+
+   A última frase é o contrapeso, e ela é o ponto: cortar a gordura não
+   pode virar cortar o conteúdo. Quando a pergunta pede explicação ou
+   raciocínio, a resposta continua podendo ser longa.
+
+   Este texto fica no começo do prompt, que é justamente a parte que o
+   cache de atenção reaproveita. Ou seja: é processado uma vez na conversa
+   inteira, e economiza em toda resposta. */
+const SISTEMA_PADRAO =
+  'Você é um assistente prestativo. Responda em português do Brasil.\n' +
+  'Vá direto à resposta. Não repita a pergunta, não anuncie o que vai fazer, ' +
+  'não comente a própria resposta, não se ofereça para ajudar mais e não se ' +
+  'despeça. Pergunta simples, resposta de uma frase só. ' +
+  'Escreva mais apenas quando a pergunta pedir explicação, raciocínio ou passos.';
+
+/* Defaults antigos. Sem esta lista, quem já abriu o app uma vez ficaria
+   preso ao texto velho guardado no aparelho, e a correção não chegaria a
+   ninguém. Quem escreveu o próprio texto continua com o dele. */
+const SISTEMAS_ANTIGOS = [
+  'Você é um assistente prestativo. Responda em português do Brasil, de forma clara e direta. Não repita a pergunta.'
+];
 /* Sem isto o modelo ia ate o teto de tokens em TODA resposta: oito palavras
    custavam o mesmo que uma pagina. Cada familia marca o fim do turno de um
    jeito; listar todas e mais barato do que acertar a do modelo da vez. */
@@ -1948,6 +1982,9 @@ async function procurarLocais(silencioso){
   }
   // Dizer se a pasta Download esta visivel vale mais do que uma instrucao
   // generica: ou o modelo que ele ja baixou aparece aqui, ou falta isto.
+  // Guardado para o importador: se a pasta esta visivel, copiar e perda de
+  // tempo, porque o modelo pode ser carregado de onde ja esta.
+  VE_DOWNLOAD = veDownload;
   if(TEM_FS && !veDownload){
     $('permissao').innerHTML =
       '<p class="nota ruim">Não enxergo a pasta Download do aparelho. Se o seu modelo ' +
@@ -1993,6 +2030,7 @@ function linhaLocal(caminho, nome, tam, onde){
    O tamanho do pedaco NAO e arbitrario: cada pedaco vira base64 sozinho, e
    base64 so emenda sem preenchimento quando o pedaco e multiplo de 3 bytes.
    Com 4 MiB o arquivo truncava no primeiro bloco; 3 MiB e divisivel por 3. */
+let VE_DOWNLOAD = false;
 const PEDACO = 3 * 1024 * 1024;
 function lerBase64(blob){
   return new Promise((ok, erro) => {
@@ -2026,16 +2064,43 @@ async function importarParaApp(f, aoAndar){
   return String((u && u.uri) || '').replace(/^file:\/\//,'');
 }
 
+/* POR QUE ESTE AVISO EXISTE
+
+   A copia atravessa a ponte do Capacitor em pedacos de 3 MiB virados em
+   base64. Medido no aparelho: 903 MB em 623 s, ou seja 1,4 MB/s. Um modelo
+   de 2 GB leva mais de 20 minutos, e ainda ocupa espaco duas vezes.
+
+   O proprio app ja sabe o caminho rapido: quando a pasta Download esta
+   visivel, o modelo e carregado de onde esta, sem copia nenhuma. Quem cai
+   aqui e justamente quem ainda nao liberou o acesso -- e era exatamente
+   essa pessoa que ficava olhando uma barra andar por vinte minutos sem
+   saber que existia alternativa. */
+function relogio(s){
+  return s < 60 ? s + 's' : Math.floor(s/60) + 'm' + String(s%60).padStart(2,'0');
+}
 async function importarModelo(f){
   const t0 = Date.now();
   $('trilho-import').hidden = false;
   $('prog-import').style.width = '0%';
+  // recado() reescreve className e nao mexe no hidden, entao os dois ficam aqui.
+  $('aviso-import').hidden = true;
+  if(!VE_DOWNLOAD && f.size > 400*1024*1024){
+    $('aviso-import').hidden = false;
+    recado('aviso-import',
+      'Este arquivo tem ' + gb(f.size) + ' e a cópia é lenta: conte uns ' +
+      relogio(Math.round(f.size / (1.4*1024*1024))) + '. Se ele está na pasta ' +
+      'Downloads, liberar "Acesso a todos os arquivos" carrega o modelo na hora, ' +
+      'sem cópia e sem ocupar o espaço duas vezes.', true);
+  }
   const caminho = await importarParaApp(f, (feito, total) => {
     const pc = Math.round(feito / total * 100);
     $('prog-import').style.width = pc + '%';
     const s = Math.round((Date.now()-t0)/1000);
-    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(total) + '  ·  ' +
-      (s < 60 ? s+'s' : Math.floor(s/60)+'m'+String(s%60).padStart(2,'0')));
+    // Sem previsao, uma barra de vinte minutos e indistinguivel de travada.
+    const falta = (feito > 0 && s > 3)
+      ? '  ·  faltam ~' + relogio(Math.round(s * (total - feito) / feito)) : '';
+    recado('tx-import', pc + '%  ·  ' + mb(feito) + ' de ' + mb(total) +
+      '  ·  ' + relogio(s) + falta);
   });
   const seg = Math.round((Date.now()-t0)/1000);
   log('importado em ' + seg + 's: ' + caminho);
@@ -2227,7 +2292,11 @@ function iniciar(){
   };
   pintarLimite();
   pintarOpcoes(); pintarSugestoes(); pintarDestinos(); pintarVisao(); rotularBusca();
-  $('sistema').value = ler('sistema', SISTEMA_PADRAO);
+  const sisGuardado = ler('sistema', SISTEMA_PADRAO).trim();
+  const sisAtual = (SISTEMAS_ANTIGOS.indexOf(sisGuardado) >= 0 || !sisGuardado)
+                   ? SISTEMA_PADRAO : sisGuardado;
+  if(sisAtual !== sisGuardado) guardar('sistema', sisAtual);
+  $('sistema').value = sisAtual;
   $('sistema').onchange = () => guardar('sistema', $('sistema').value);
   $('criatividade').value = ler('criatividade','0.7');
   $('criatividade').onchange = () => guardar('criatividade', $('criatividade').value);
